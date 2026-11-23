@@ -12,8 +12,8 @@ use crate::low::{Entry, ct_equal, zeroise};
 /// [`HiAe::encrypt`] discloses the xor of the plaintexts, and forfeits
 /// authenticity.
 ///
-/// This implementation needs the `aes` and `neon` CPU features, and is
-/// currently only available on AArch64.
+/// This implementation needs the `aes` and `neon` CPU features on AArch64,
+/// and the `aes` and `avx` CPU features on x86_64.
 pub struct HiAe {
     key: [u8; 32],
     cpu: Cpu,
@@ -22,11 +22,11 @@ pub struct HiAe {
 impl HiAe {
     /// Create a new `HiAe` object.
     ///
-    /// Panics if the CPU lacks the `aes` or `neon` features.
+    /// Panics if the CPU lacks the required features.
     pub fn new(key: [u8; 32]) -> Self {
         let _entry = Entry::new_secret();
         let Some(cpu) = Cpu::check() else {
-            panic!("HiAE requires aes and neon CPU support");
+            panic!("HiAE requires AES CPU support");
         };
         Self { key, cpu }
     }
@@ -135,7 +135,7 @@ mod tests {
     }
 
     // Known answers produced by the pinned C reference implementation
-    // (jedisct1/twice oracle, HiAE_amalgamated.c, ARM NEON backend).
+    // (jedisct1/twice oracle, HiAE_amalgamated.c; the AArch64 and AES-NI backends agree).
     // Inputs: key[i]=7i+3, nonce[i]=11i+5, msg[i]=13i+7, aad[i]=3i+1 (mod 256).
     // The second string is the SHA-256 of the ciphertext.
     const ENCRYPT_KATS: &[(usize, usize, &str, &str)] = &[

@@ -1,5 +1,3 @@
-#![cfg(target_arch = "aarch64")]
-
 use core::mem::size_of;
 use core::ptr;
 use std::alloc::{Layout, alloc, dealloc};

@@ -253,6 +253,9 @@ cpu_feature_token!(
 // AVX512 Keccak-f1600
 cpu_feature_token!(HaveAvx512ForSha3, "avx512f", "avx512vl");
 
+// HiAE using AES-NI
+cpu_feature_token!(HaveAesAvx, "aes", "avx");
+
 // SHA256 using SHA-NI
 cpu_feature_token!(HaveSha256, "sha");
 

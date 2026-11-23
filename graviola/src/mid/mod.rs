@@ -5,7 +5,6 @@
 
 pub mod sha2;
 
-#[cfg(target_arch = "aarch64")]
 pub(super) mod hiae;
 
 full_platform! {

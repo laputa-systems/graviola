@@ -61,6 +61,7 @@ pub(crate) mod edwards25519_decode;
 pub(crate) mod edwards25519_scalarmulbase;
 pub(crate) mod edwards25519_scalarmuldouble;
 pub(crate) mod ghash;
+pub(crate) mod hiae;
 pub(crate) mod mlkem;
 pub(crate) mod mlkem768_sample_poly_ntt_8x;
 pub(crate) mod mlkem_basemul_k3;
