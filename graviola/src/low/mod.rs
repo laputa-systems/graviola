@@ -147,6 +147,7 @@ cfg_if::cfg_if! {
         pub(crate) use aarch64::cpu::is_cpu_supported;
         pub(crate) use aarch64::aes::AesKey;
         pub(crate) use aarch64::aes_gcm;
+        pub(crate) use aarch64::hiae;
         pub(crate) use aarch64::bignum_add::bignum_add;
         pub(crate) use aarch64::bignum_add_p256::bignum_add_p256;
         pub(crate) use aarch64::bignum_add_p384::bignum_add_p384;
