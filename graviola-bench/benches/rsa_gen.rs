@@ -29,15 +29,6 @@ fn rsa_key_generation(c: &mut Criterion) {
             black_box(rsa::SigningKey::generate(rsa::KeySize::Rsa2048).unwrap());
         })
     });
-
-    group.bench_function("rustcrypto", |b| {
-        use getrandom::{SysRng, rand_core::UnwrapErr};
-        use rsa::RsaPrivateKey;
-
-        b.iter(|| {
-            black_box(RsaPrivateKey::new(&mut UnwrapErr(SysRng), 2048).unwrap());
-        })
-    });
 }
 
 criterion_group!(benches, rsa_key_generation);

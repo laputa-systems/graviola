@@ -22,7 +22,6 @@ p256 = { version = "0.14", features = ["ecdh", "getrandom"] }
 p384 = { version = "0.14", features = ["ecdh", "getrandom"] }
 proptest = "1.5.0"
 ring = "0.17"
-rsa = { version = "=0.10.0-rc.19", features = ["sha2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

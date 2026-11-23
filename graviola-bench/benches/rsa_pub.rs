@@ -32,19 +32,6 @@ fn rsa2048_pkcs1_sha256_verify(c: &mut Criterion) {
         })
     });
 
-    group.bench_function("rustcrypto", |b| {
-        use rsa::pkcs1::DecodeRsaPublicKey;
-        use rsa::signature::Verifier;
-        let peer_public_key = rsa::pkcs1v15::VerifyingKey::<sha2::Sha256>::new(
-            rsa::RsaPublicKey::from_pkcs1_der(public_key).unwrap(),
-        );
-
-        b.iter(|| {
-            let signature = rsa::pkcs1v15::Signature::try_from(&signature[..]).unwrap();
-            black_box(peer_public_key.verify(message, &signature)).unwrap();
-        });
-    });
-
     group.bench_function("graviola", |b| {
         let peer_public_key =
             graviola::signing::rsa::VerifyingKey::from_pkcs1_der(public_key).unwrap();
