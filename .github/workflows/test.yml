@@ -17,8 +17,12 @@ defaults:
 
 jobs:
   test:
-    name: test
-    runs-on: ubuntu-26.04-arm
+    name: test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04-arm, ubuntu-26.04]
     permissions:
       contents: read
     steps:
