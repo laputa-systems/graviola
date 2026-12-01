@@ -38,6 +38,12 @@ impl VerifyingKey {
     /// [RFC5280](https://datatracker.ietf.org/doc/html/rfc5280#section-4.1.2.7).
     /// The `algorithm` identifier must be `rsaEncryption` and the
     /// `subjectPublicKey` must be a PKCS#1 RSA public key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Asn1Error`] for an invalid encoding, and
+    /// [`Error::OutOfRange`] for a non-RSA algorithm or a key outside the
+    /// supported size range.
     pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         let spki = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
@@ -267,6 +273,12 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     ///
     /// The random padding string is drawn from the system entropy source.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::OutOfRange`] if `message` cannot fit the modulus or
+    /// `output` is shorter than the modulus, and [`Error::RngFailed`] if the
+    /// entropy source fails.
     pub fn encrypt_pkcs1_v1_5<'a>(
         &self,
         output: &'a mut [u8],
@@ -309,6 +321,7 @@ impl VerifyingKey {
         }
 
         let m = PosInt::from_bytes(em)?;
+        zeroise(em);
         let c = self.0.public_op(m)?;
 
         // I2OSP(c, k): I2OSP pads on the left, while `to_bytes` returns the
