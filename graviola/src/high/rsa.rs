@@ -10,7 +10,7 @@ use crate::high::{pkcs1, pkcs8};
 use crate::low::Entry;
 use crate::low::PosInt;
 use crate::low::zeroise;
-use crate::mid::rng::SystemRandom;
+use crate::mid::rng::{RandomSource, SystemRandom};
 use crate::mid::{rsa_priv, rsa_pub};
 
 /// An RSA verification public key.
@@ -29,7 +29,29 @@ impl VerifyingKey {
     pub fn from_pkcs1_der(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         let decoded = pkix::RSAPublicKey::from_bytes(bytes).map_err(Error::Asn1Error)?;
+        Self::from_pkcs1(&decoded)
+    }
 
+    /// Decodes an RSA public verification key from SubjectPublicKeyInfo DER format.
+    ///
+    /// This format is defined in
+    /// [RFC5280](https://datatracker.ietf.org/doc/html/rfc5280#section-4.1.2.7).
+    /// The `algorithm` identifier must be `rsaEncryption` and the
+    /// `subjectPublicKey` must be a PKCS#1 RSA public key.
+    pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
+        let _entry = Entry::new_public();
+        let spki = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
+
+        if spki.algorithm.algorithm != asn1::oid::rsaEncryption {
+            return Err(Error::OutOfRange);
+        }
+
+        let decoded =
+            pkix::RSAPublicKey::from_bytes(spki.subjectPublicKey.as_octets()).map_err(Error::Asn1Error)?;
+        Self::from_pkcs1(&decoded)
+    }
+
+    fn from_pkcs1(decoded: &pkix::RSAPublicKey<'_>) -> Result<Self, Error> {
         if decoded.modulus.is_negative() {
             return Err(Error::OutOfRange);
         }
@@ -44,6 +66,11 @@ impl VerifyingKey {
         let pub_key = rsa_pub::RsaPublicKey::new(n, e)?;
 
         Ok(Self(pub_key))
+    }
+
+    /// Returns the public modulus length, in bytes.
+    pub fn modulus_len_bytes(&self) -> usize {
+        self.0.modulus_len_bytes()
     }
 
     /// Encodes this RSA verification key in SubjectPublicKeyInfo DER format.
@@ -227,6 +254,79 @@ impl VerifyingKey {
         let m_bytes_len = m.to_bytes(&mut m_bytes)?.len();
 
         pkcs1::verify_pss_sig::<H>(&mut m_bytes[..m_bytes_len], hash.as_ref())
+    }
+
+    /// Encrypts `message` to this public key using RSAES-PKCS1-v1_5.
+    ///
+    /// The ciphertext is written to the front of `output`, is precisely
+    /// [`Self::modulus_len_bytes()`] in length, and then the written-to
+    /// slice is returned.
+    ///
+    /// RSAES-PKCS1-v1_5 is described in
+    /// [RFC8017](https://datatracker.ietf.org/doc/html/rfc8017#section-7.1)
+    /// (and earlier standards, including the original PKCS#1 standard).
+    ///
+    /// The random padding string is drawn from the system entropy source.
+    pub fn encrypt_pkcs1_v1_5<'a>(
+        &self,
+        output: &'a mut [u8],
+        message: &[u8],
+    ) -> Result<&'a [u8], Error> {
+        let _entry = Entry::new_public();
+        self._encrypt_pkcs1_v1_5(output, message, &mut SystemRandom)
+    }
+
+    fn _encrypt_pkcs1_v1_5<'a>(
+        &self,
+        output: &'a mut [u8],
+        message: &[u8],
+        rng: &mut dyn RandomSource,
+    ) -> Result<&'a [u8], Error> {
+        let k = self.0.modulus_len_bytes();
+
+        // RFC8017 7.1.1 step 1: emLen must hold mLen, the separator and at
+        // least the 8-octet padding string.
+        if output.len() < k || message.len() + 11 > k {
+            return Err(Error::OutOfRange);
+        }
+
+        // EM = 0x00 || 0x02 || PS || 0x00 || M, with PS nonzero.
+        let mut em = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES];
+        let em = &mut em[..k];
+        em[0] = 0x00;
+        em[1] = 0x02;
+        let (ps, tail) = em[2..].split_at_mut(k - message.len() - 3);
+        tail[0] = 0x00;
+        tail[1..].copy_from_slice(message);
+
+        // RFC8017 7.1.1 step 3: generate a nonzero padding string.  Retry
+        // the whole string until it contains no zero octet, as OpenSSL does.
+        loop {
+            rng.fill(ps)?;
+            if ps.iter().all(|octet| *octet != 0) {
+                break;
+            }
+        }
+
+        let m = PosInt::from_bytes(em)?;
+        let c = self.0.public_op(m)?;
+
+        // I2OSP(c, k): I2OSP pads on the left, while `to_bytes` returns the
+        // used words with leading zeros stripped.
+        let mut raw = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES];
+        let raw = c.to_bytes(&mut raw)?;
+        let significant = raw
+            .iter()
+            .position(|octet| *octet != 0)
+            .unwrap_or(raw.len());
+        let raw = &raw[significant..];
+        if raw.len() > k {
+            return Err(Error::OutOfRange);
+        }
+
+        output[..k].fill(0);
+        output[k - raw.len()..k].copy_from_slice(raw);
+        Ok(&output[..k])
     }
 }
 
@@ -688,6 +788,107 @@ mod tests {
         let mut buffer = [0u8; SigningKey::MAX_PKCS1_BUFFER_LEN];
         let encoded = decoded.to_pkcs8_der(&mut buffer).unwrap();
         assert_eq!(encoded, pkcs8_der);
+    }
+
+    fn decrypt_encoded_message(private_key: &SigningKey, ciphertext: &[u8]) -> [u8; 256] {
+        let c = PosInt::from_bytes(ciphertext).unwrap();
+        let m = private_key.0.private_op(&c).unwrap();
+        let mut raw = [0u8; 256];
+        let raw = m.to_bytes(&mut raw).unwrap();
+        let mut em = [0u8; 256];
+        em[256 - raw.len()..].copy_from_slice(raw);
+        em
+    }
+
+    #[test]
+    fn pkcs1_v1_5_encryption_pads_as_rfc8017() {
+        let private_key = SigningKey::from_pkcs1_der(include_bytes!("rsa/rsa2048.der")).unwrap();
+        let public_key = private_key.public_key();
+        let message = [0x42u8; 48];
+
+        let mut ciphertext = [0u8; 256];
+        let ciphertext = public_key
+            .encrypt_pkcs1_v1_5(&mut ciphertext, &message)
+            .unwrap();
+        assert_eq!(ciphertext.len(), public_key.modulus_len_bytes());
+        assert_ne!(ciphertext, message);
+
+        let em = decrypt_encoded_message(&private_key, ciphertext);
+        assert_eq!(&em[..2], &[0x00, 0x02]);
+        let separator = 2 + em[2..]
+            .iter()
+            .position(|octet| *octet == 0)
+            .expect("the padding separator");
+        let ps = &em[2..separator];
+        assert_eq!(ps.len(), 256 - 3 - message.len());
+        assert!(ps.len() >= 8);
+        assert!(ps.iter().all(|octet| *octet != 0), "PS is nonzero");
+        assert_eq!(&em[separator + 1..], &message);
+    }
+
+    #[test]
+    fn pkcs1_v1_5_encryption_retries_a_zero_padding_octet() {
+        let private_key = SigningKey::from_pkcs1_der(include_bytes!("rsa/rsa2048.der")).unwrap();
+        let public_key = private_key.public_key();
+        let message = [0x42u8; 48];
+        let ps_len = 256 - 3 - message.len();
+
+        let mut dirty = vec![0x11u8; ps_len];
+        dirty[ps_len / 2] = 0x00;
+        let clean = vec![0x22u8; ps_len];
+        let random = [dirty, clean.clone()].concat();
+        let mut rng = crate::mid::rng::SliceRandomSource(&random);
+
+        let mut ciphertext = [0u8; 256];
+        let ciphertext = public_key
+            ._encrypt_pkcs1_v1_5(&mut ciphertext, &message, &mut rng)
+            .unwrap();
+
+        let em = decrypt_encoded_message(&private_key, ciphertext);
+        let separator = 2 + ps_len;
+        assert_eq!(&em[2..separator], &clean[..]);
+        assert_eq!(em[separator], 0x00);
+        assert_eq!(&em[separator + 1..], &message);
+    }
+
+    #[test]
+    fn pkcs1_v1_5_encryption_rejects_impossible_inputs() {
+        let private_key = SigningKey::from_pkcs1_der(include_bytes!("rsa/rsa2048.der")).unwrap();
+        let public_key = private_key.public_key();
+
+        let mut ciphertext = [0u8; 256];
+        assert_eq!(
+            public_key
+                .encrypt_pkcs1_v1_5(&mut ciphertext, &[0u8; 246])
+                .unwrap_err(),
+            Error::OutOfRange
+        );
+        assert_eq!(
+            public_key
+                .encrypt_pkcs1_v1_5(&mut [0u8; 255], &[0u8; 48])
+                .unwrap_err(),
+            Error::OutOfRange
+        );
+    }
+
+    #[test]
+    fn spki_decoding_matches_pkcs1_decoding() {
+        let private_key = SigningKey::from_pkcs1_der(include_bytes!("rsa/rsa2048.der")).unwrap();
+        let public_key = private_key.public_key();
+
+        let mut spki_buffer = [0u8; 512];
+        let spki = public_key.to_spki_der(&mut spki_buffer).unwrap();
+        let decoded = VerifyingKey::from_spki_der(spki).unwrap();
+
+        let mut signature = [0u8; 256];
+        let signature = private_key.sign_pkcs1_sha256(&mut signature, b"hello").unwrap();
+        decoded.verify_pkcs1_sha256(signature, b"hello").unwrap();
+
+        let ec_spki = include_bytes!("asn1/testdata/spki-ec-nistp256.bin");
+        assert_eq!(
+            VerifyingKey::from_spki_der(ec_spki).unwrap_err(),
+            Error::OutOfRange
+        );
     }
 
     #[test]
