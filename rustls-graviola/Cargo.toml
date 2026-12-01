@@ -11,6 +11,7 @@ readme = "README.md"
 
 [dependencies]
 graviola = { version = "0.4.0", path = "../graviola" }
+graviola-tls12-cbc = { version = "0.1.0", path = "../graviola-tls12-cbc", optional = true }
 rustls = { version = "=0.24.0-dev.3", default-features = false, features = ["std"] }
 
 [dev-dependencies]
@@ -24,3 +25,4 @@ webpki-roots = "1"
 
 [features]
 default = []
+tls12-cbc = ["dep:graviola-tls12-cbc"]

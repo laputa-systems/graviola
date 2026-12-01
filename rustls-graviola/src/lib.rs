@@ -22,6 +22,8 @@ use std::sync::Arc;
 use rustls::crypto::{CryptoProvider, TicketProducer, TicketerFactory};
 
 mod aead;
+#[cfg(feature = "tls12-cbc")]
+mod cbc;
 mod hash;
 mod hmac;
 mod rsa;

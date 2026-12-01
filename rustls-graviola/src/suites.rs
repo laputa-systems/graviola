@@ -191,3 +191,47 @@ static TLS12_RSA_SCHEMES: &[SignatureScheme] = &[
     SignatureScheme::RSA_PKCS1_SHA384,
     SignatureScheme::RSA_PKCS1_SHA256,
 ];
+
+/// The TLS 1.2 `TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA` compatibility suite.
+#[cfg(feature = "tls12-cbc")]
+pub static TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon { suite: CipherSuite::TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, hash_provider: &hash::Sha256, confidentiality_limit: 1 << 24 },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::ECDHE,
+    sign: TLS12_RSA_SCHEMES,
+    aead_alg: &super::cbc::TlsAesCbc(16),
+    prf_provider: &PrfUsingHmac(&hmac::Sha256Hmac),
+};
+
+/// The TLS 1.2 `TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA` compatibility suite.
+#[cfg(feature = "tls12-cbc")]
+pub static TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon { suite: CipherSuite::TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA, hash_provider: &hash::Sha256, confidentiality_limit: 1 << 24 },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::ECDHE,
+    sign: TLS12_RSA_SCHEMES,
+    aead_alg: &super::cbc::TlsAesCbc(32),
+    prf_provider: &PrfUsingHmac(&hmac::Sha256Hmac),
+};
+
+/// The TLS 1.2 `TLS_RSA_WITH_AES_128_CBC_SHA` compatibility suite.
+#[cfg(feature = "tls12-cbc")]
+pub static TLS_RSA_WITH_AES_128_CBC_SHA: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon { suite: CipherSuite::TLS_RSA_WITH_AES_128_CBC_SHA, hash_provider: &hash::Sha256, confidentiality_limit: 1 << 24 },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::RSA,
+    sign: TLS12_RSA_SCHEMES,
+    aead_alg: &super::cbc::TlsAesCbc(16),
+    prf_provider: &PrfUsingHmac(&hmac::Sha256Hmac),
+};
+
+/// The TLS 1.2 `TLS_RSA_WITH_AES_256_CBC_SHA` compatibility suite.
+#[cfg(feature = "tls12-cbc")]
+pub static TLS_RSA_WITH_AES_256_CBC_SHA: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon { suite: CipherSuite::TLS_RSA_WITH_AES_256_CBC_SHA, hash_provider: &hash::Sha256, confidentiality_limit: 1 << 24 },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::RSA,
+    sign: TLS12_RSA_SCHEMES,
+    aead_alg: &super::cbc::TlsAesCbc(32),
+    prf_provider: &PrfUsingHmac(&hmac::Sha256Hmac),
+};

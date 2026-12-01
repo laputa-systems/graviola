@@ -58,6 +58,25 @@ fn all_suites() {
 }
 
 #[test]
+#[cfg(feature = "tls12-cbc")]
+fn legacy_ecdhe_cbc_suites_exchange_records() {
+    use rustls_graviola::suites::*;
+    for suite in [
+        TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
+        TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
+    ] {
+        let provider = Arc::new(CryptoProvider {
+            tls12_cipher_suites: Cow::Owned(vec![suite]),
+            tls13_cipher_suites: Cow::Owned(vec![]),
+            ..rustls_graviola::default_provider()
+        });
+        let client = client_config(provider.clone(), KeyType::Rsa2048);
+        let server = server_config(provider, KeyType::Rsa2048);
+        assert!(matches!(exercise(client, server), HandshakeKind::Full | HandshakeKind::FullWithHelloRetryRequest));
+    }
+}
+
+#[test]
 fn rsa_key_transport_encrypts_the_premaster() {
     let provider = rustls_graviola::default_provider();
     let transport = provider

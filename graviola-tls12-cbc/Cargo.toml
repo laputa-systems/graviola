@@ -1,0 +1,13 @@
+[package]
+name = "graviola-tls12-cbc"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+graviola = { version = "0.4.5", path = "../graviola" }
+sha1 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }
+
+[dev-dependencies]
+hex = "0.4"

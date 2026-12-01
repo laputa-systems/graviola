@@ -17,4 +17,9 @@ let config_builder = rustls::ClientConfig::builder(provider);
 
 And then use rustls as normal.
 
+The optional `tls12-cbc` feature exposes four legacy AES-CBC/SHA-1 suite
+constants in `suites`. Add them explicitly to a provider's TLS 1.2 suite list
+when interoperability requires them; `default_provider()` does not enable them.
+The record implementation is in the Apache-2.0 `graviola-tls12-cbc` package.
+
 License: Apache-2.0 OR ISC OR MIT-0

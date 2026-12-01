@@ -253,6 +253,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -790,6 +791,7 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -1083,6 +1085,15 @@ dependencies = [
  "aws-lc-rs",
  "graviola",
  "libfuzzer-sys",
+]
+
+[[package]]
+name = "graviola-tls12-cbc"
+version = "0.1.0"
+dependencies = [
+ "graviola",
+ "hex",
+ "sha1",
 ]
 
 [[package]]
@@ -2021,7 +2032,7 @@ dependencies = [
 [[package]]
 name = "rustls"
 version = "0.24.0-dev.3"
-source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
+source = "git+https://github.com/laputa-systems/rustls?rev=1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d#1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d"
 dependencies = [
  "rustls-pki-types",
  "rustls-webpki",
@@ -2033,7 +2044,7 @@ dependencies = [
 [[package]]
 name = "rustls-aws-lc-rs"
 version = "0.24.0-dev.3"
-source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
+source = "git+https://github.com/laputa-systems/rustls?rev=1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d#1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d"
 dependencies = [
  "aws-lc-rs",
  "rustls",
@@ -2048,6 +2059,7 @@ version = "0.4.0"
 dependencies = [
  "env_logger",
  "graviola",
+ "graviola-tls12-cbc",
  "http",
  "rustls",
  "rustls-aws-lc-rs",
@@ -2068,7 +2080,7 @@ dependencies = [
 [[package]]
 name = "rustls-ring"
 version = "0.24.0-dev.3"
-source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
+source = "git+https://github.com/laputa-systems/rustls?rev=1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d#1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d"
 dependencies = [
  "ring",
  "rustls",
@@ -2080,7 +2092,7 @@ dependencies = [
 [[package]]
 name = "rustls-util"
 version = "0.24.0-dev.3"
-source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
+source = "git+https://github.com/laputa-systems/rustls?rev=1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d#1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d"
 dependencies = [
  "rustls",
  "tracing",
@@ -2194,6 +2206,17 @@ checksum = "66cf8fedced2fcf12406bcb34223dffb92eaf34908ede12fed414c82b7f00b3e"
 dependencies = [
  "base16ct",
  "serde",
+]
+
+[[package]]
+name = "sha1"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "digest",
 ]
 
 [[package]]
@@ -2733,4 +2756,4 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 [[patch.unused]]
 name = "rustls-test"
 version = "0.1.0"
-source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
+source = "git+https://github.com/laputa-systems/rustls?rev=1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d#1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d"

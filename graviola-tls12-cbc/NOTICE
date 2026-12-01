@@ -1,0 +1,7 @@
+graviola-tls12-cbc
+
+Portions derived from BoringSSL, crypto/cipher/tls_cbc.cc,
+Copyright 2012-2016 The OpenSSL Project Authors. All Rights Reserved.
+Licensed under the Apache License, Version 2.0.
+Source: https://boringssl.googlesource.com/boringssl/+/2ea3200c3a3ec176613ab7a0b9a4ffc6db846120/crypto/cipher/tls_cbc.cc
+Chromium 156.0.8078.79 pins this revision in DEPS.

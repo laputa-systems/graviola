@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
   "graviola",
+  "graviola-tls12-cbc",
   "graviola-bench",
   "graviola-cpuid",
   "rustls-graviola",
@@ -13,8 +14,8 @@ lto = "thin"
 debug = true
 
 [patch.crates-io]
-rustls = { git = "https://github.com/laputa-systems/rustls", rev = "ad422ba5d5bcede52472196c748a25457c27a74a" }
-rustls-aws-lc-rs = { git = "https://github.com/laputa-systems/rustls", rev = "ad422ba5d5bcede52472196c748a25457c27a74a" }
-rustls-ring = { git = "https://github.com/laputa-systems/rustls", rev = "ad422ba5d5bcede52472196c748a25457c27a74a" }
-rustls-test = { git = "https://github.com/laputa-systems/rustls", rev = "ad422ba5d5bcede52472196c748a25457c27a74a" }
-rustls-util = { git = "https://github.com/laputa-systems/rustls", rev = "ad422ba5d5bcede52472196c748a25457c27a74a" }
+rustls = { git = "https://github.com/laputa-systems/rustls", rev = "1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d" }
+rustls-aws-lc-rs = { git = "https://github.com/laputa-systems/rustls", rev = "1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d" }
+rustls-ring = { git = "https://github.com/laputa-systems/rustls", rev = "1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d" }
+rustls-test = { git = "https://github.com/laputa-systems/rustls", rev = "1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d" }
+rustls-util = { git = "https://github.com/laputa-systems/rustls", rev = "1ddccc5ef94d356b19a6efe1ca3c0ed2af25920d" }
