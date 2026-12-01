@@ -36,6 +36,28 @@ impl AesKey {
             Self::Aes256(a256) => a256.encrypt_block(inout),
         }
     }
+
+    pub(crate) fn decrypt_block(&self, inout: &mut [u8; 16]) {
+        let keys: &[uint8x16_t] = match self {
+            Self::Aes128(key) => &key.round_keys,
+            Self::Aes256(key) => &key.round_keys,
+        };
+        // SAFETY: this crate requires the `aes` CPU feature.
+        unsafe { decrypt_block(keys, inout) }
+    }
+}
+
+#[target_feature(enable = "aes")]
+fn decrypt_block(keys: &[uint8x16_t], inout: &mut [u8; 16]) {
+    // SAFETY: `inout` is 16 bytes and readable.
+    let mut block = unsafe { vld1q_u8(inout.as_ptr()) };
+    block = vaesdq_u8(block, keys[keys.len() - 1]);
+    for key in keys[1..keys.len() - 1].iter().rev() {
+        block = vaesdq_u8(vaesimcq_u8(block), vaesimcq_u8(*key));
+    }
+    block = veorq_u8(block, keys[0]);
+    // SAFETY: `inout` is 16 bytes and writable.
+    unsafe { vst1q_u8(inout.as_mut_ptr(), block) };
 }
 
 impl Drop for AesKey {
@@ -73,6 +95,7 @@ impl AesKey128 {
             // SAFETY: `rk` is 128-bit in size; `vld1q_u8` has no alignment req.
             round_keys[i] = unsafe { vrev32q_u8(vld1q_u8(rk.as_ptr().cast())) };
         }
+        low::zeroise(&mut rk32);
 
         Self { round_keys }
     }
@@ -122,6 +145,7 @@ impl AesKey256 {
             // SAFETY: `rk` is 128-bit in size; `vld1q_u8` has no alignment req.
             round_keys[i] = unsafe { vrev32q_u8(vld1q_u8(rk.as_ptr().cast())) };
         }
+        low::zeroise(&mut rk32);
 
         Self { round_keys }
     }

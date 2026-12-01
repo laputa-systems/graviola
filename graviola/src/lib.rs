@@ -192,6 +192,12 @@ pub mod hashing {
 }
 
 full_platform! {
+/// Low-level primitives for protocol implementations.
+pub mod hazmat {
+    #[doc(inline)]
+    pub use super::mid::aes_cbc::AesCbc;
+}
+
 /// Authenticated encryption.
 pub mod aead {
     pub use super::mid::aes_gcm::AesGcm;

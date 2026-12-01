@@ -34,6 +34,12 @@ impl AesKey {
         }
     }
 
+    pub(crate) fn decrypt_block(&self, inout: &mut [u8; 16]) {
+        let (first, middle, last) = self.round_keys();
+        // SAFETY: this crate requires the `aes` and `avx` CPU features.
+        unsafe { decrypt_block(first, middle, last, inout) }
+    }
+
     pub(crate) fn round_keys(&self) -> (__m128i, &[__m128i], __m128i) {
         match self {
             Self::Aes128(a128) => (
@@ -88,6 +94,19 @@ impl AesKey {
             ]),
         }
     }
+}
+
+#[target_feature(enable = "aes,avx")]
+fn decrypt_block(first: __m128i, middle: &[__m128i], last: __m128i, inout: &mut [u8; 16]) {
+    // SAFETY: `inout` is 16 bytes and readable.
+    let mut block = unsafe { _mm_loadu_si128(inout.as_ptr().cast()) };
+    block = _mm_xor_si128(block, last);
+    for key in middle.iter().rev() {
+        block = _mm_aesdec_si128(block, _mm_aesimc_si128(*key));
+    }
+    block = _mm_aesdeclast_si128(block, first);
+    // SAFETY: `inout` is 16 bytes and writable.
+    unsafe { _mm_storeu_si128(inout.as_mut_ptr().cast(), block) };
 }
 
 impl Drop for AesKey {
