@@ -22,6 +22,8 @@ pub static ALL_TLS12_CIPHER_SUITES: &[&Tls12CipherSuite] = &[
     TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
     TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
     TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+    TLS_RSA_WITH_AES_128_GCM_SHA256,
+    TLS_RSA_WITH_AES_256_GCM_SHA384,
 ];
 
 /// The TLS1.3 `TLS_AES_256_GCM_SHA384` cipher suite.
@@ -143,6 +145,34 @@ pub static TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384: &Tls12CipherSuite = &Tls12Ci
     protocol_version: TLS12_VERSION,
     kx: KeyExchangeAlgorithm::ECDHE,
     sign: TLS12_ECDSA_SCHEMES,
+    aead_alg: &aead::TlsAesGcm(32),
+    prf_provider: &PrfUsingHmac(&hmac::Sha384Hmac),
+};
+
+/// The TLS1.2 `TLS_RSA_WITH_AES_128_GCM_SHA256` cipher suite.
+pub static TLS_RSA_WITH_AES_128_GCM_SHA256: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon {
+        suite: CipherSuite::TLS_RSA_WITH_AES_128_GCM_SHA256,
+        hash_provider: &hash::Sha256,
+        confidentiality_limit: 1 << 24,
+    },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::RSA,
+    sign: TLS12_RSA_SCHEMES,
+    aead_alg: &aead::TlsAesGcm(16),
+    prf_provider: &PrfUsingHmac(&hmac::Sha256Hmac),
+};
+
+/// The TLS1.2 `TLS_RSA_WITH_AES_256_GCM_SHA384` cipher suite.
+pub static TLS_RSA_WITH_AES_256_GCM_SHA384: &Tls12CipherSuite = &Tls12CipherSuite {
+    common: CipherSuiteCommon {
+        suite: CipherSuite::TLS_RSA_WITH_AES_256_GCM_SHA384,
+        hash_provider: &hash::Sha384,
+        confidentiality_limit: 1 << 24,
+    },
+    protocol_version: TLS12_VERSION,
+    kx: KeyExchangeAlgorithm::RSA,
+    sign: TLS12_RSA_SCHEMES,
     aead_alg: &aead::TlsAesGcm(32),
     prf_provider: &PrfUsingHmac(&hmac::Sha384Hmac),
 };

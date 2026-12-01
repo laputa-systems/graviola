@@ -24,6 +24,7 @@ use rustls::crypto::{CryptoProvider, TicketProducer, TicketerFactory};
 mod aead;
 mod hash;
 mod hmac;
+mod rsa;
 mod sign;
 mod verify;
 
@@ -49,6 +50,7 @@ pub fn default_provider() -> CryptoProvider {
         secure_random: &RngProvider,
         key_provider: &sign::Provider,
         ticketer_factory: &TicketerProvider,
+        rsa_key_transport: Some(&rsa::RSA_KEY_TRANSPORT),
     }
 }
 

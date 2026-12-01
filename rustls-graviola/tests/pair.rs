@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rustls::crypto::kx::SupportedKxGroup;
 use rustls::crypto::{Credentials, CryptoProvider, Identity};
 use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, SubjectPublicKeyInfoDer};
 use rustls::{
     ClientConfig, Connection, HandshakeKind, RootCertStore, ServerConfig, Tls12CipherSuite,
     Tls13CipherSuite, VecInput,
@@ -55,6 +55,27 @@ fn all_suites() {
             *key_type,
         );
     }
+}
+
+#[test]
+fn rsa_key_transport_encrypts_the_premaster() {
+    let provider = rustls_graviola::default_provider();
+    let transport = provider
+        .rsa_key_transport
+        .expect("the provider supports RSA key transport");
+    let key = provider
+        .key_provider
+        .load_private_key(PrivateKeyDer::from_pem_file("tests/keys/rsa-2048/end.key").unwrap())
+        .unwrap();
+    let spki = key.public_key().expect("an RSA key has an SPKI");
+
+    let premaster = [0x17u8; 48];
+    let ciphertext = transport.encrypt_premaster(spki, &premaster).unwrap();
+    assert_eq!(ciphertext.len(), 256);
+    assert_ne!(&ciphertext[..], &premaster[..]);
+
+    let malformed = SubjectPublicKeyInfoDer::from(&b"not a key"[..]);
+    assert!(transport.encrypt_premaster(malformed, &premaster).is_err());
 }
 
 #[test]

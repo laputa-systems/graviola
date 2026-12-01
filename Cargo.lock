@@ -2021,8 +2021,7 @@ dependencies = [
 [[package]]
 name = "rustls"
 version = "0.24.0-dev.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7378b5d914866a2f4314e852d1d54293aea3f5781f1191841821c63f7ef6af7"
+source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
 dependencies = [
  "rustls-pki-types",
  "rustls-webpki",
@@ -2034,8 +2033,7 @@ dependencies = [
 [[package]]
 name = "rustls-aws-lc-rs"
 version = "0.24.0-dev.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "147adff5d8dbf7ff0a6de8a72e6a7d9a558694b71a2a8c5d8ad63e08ba70dfc1"
+source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
 dependencies = [
  "aws-lc-rs",
  "rustls",
@@ -2070,8 +2068,7 @@ dependencies = [
 [[package]]
 name = "rustls-ring"
 version = "0.24.0-dev.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bb59cc88a65a3dae4a1b4cbad89a5a83e5bf8f78b0a6c624c51b7cdcaa501e1"
+source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
 dependencies = [
  "ring",
  "rustls",
@@ -2083,8 +2080,7 @@ dependencies = [
 [[package]]
 name = "rustls-util"
 version = "0.24.0-dev.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4532520efc9a88fc91751b2259569d5e4b1c80b276657bbb45103b1530fcb430"
+source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
 dependencies = [
  "rustls",
  "tracing",
@@ -2733,3 +2729,8 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "rustls-test"
+version = "0.1.0"
+source = "git+https://github.com/laputa-systems/rustls?rev=ad422ba5d5bcede52472196c748a25457c27a74a#ad422ba5d5bcede52472196c748a25457c27a74a"
