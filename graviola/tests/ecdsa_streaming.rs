@@ -14,7 +14,8 @@ fn package_signature<C: Curve>(pkcs8: &[u8]) {
     verifier.verify_asn1::<Sha512>(&[message], sig).unwrap();
     let sig = key.sign_asn1::<Sha512>(&[message], &mut signature).unwrap();
     verifier.verify_asn1_digest(&digest, sig).unwrap();
-    assert!(verifier.verify_asn1_digest(&Sha512::hash(b"changed"), sig).is_err());
+    let changed = Sha512::hash(b"changed");
+    assert!(verifier.verify_asn1_digest(&changed, sig).is_err());
     assert!(verifier.verify_asn1_digest(&digest, &sig[1..]).is_err());
 }
 
