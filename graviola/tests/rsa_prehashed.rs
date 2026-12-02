@@ -92,3 +92,41 @@ fn prehash_and_pss_salt_boundaries() {
     assert_eq!(key.signing_key().sign_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), PssSignSalt::Exact(223), &mut out), Err(Error::OutOfRange));
     assert_eq!(out, [0xa5; 256]);
 }
+
+#[test]
+fn published_valid_and_invalid_signatures_for_supported_digests() {
+    use graviola::hashing::sha3::{Sha3_256Context, Sha3_512Context};
+    use graviola::hashing::{Sha384, Sha512};
+    use graviola::public_key_encryption::rsa::OaepPublicKey;
+    let document: serde_json::Value = serde_json::from_str(include_str!("fixtures/rsa-signature-wycheproof.json")).unwrap();
+    for vector in document["vectors"].as_array().unwrap() {
+        let algorithm = vector["algorithm"].as_str().unwrap();
+        let digest = match algorithm {
+            "sha256" => SignatureDigest::Sha256, "sha384" => SignatureDigest::Sha384,
+            "sha512" => SignatureDigest::Sha512, "sha3_256" => SignatureDigest::Sha3_256,
+            "sha3_384" => SignatureDigest::Sha3_384, "sha3_512" => SignatureDigest::Sha3_512,
+            _ => panic!("unexpected digest"),
+        };
+        let key = OaepPublicKey::from_spki_der(&hex::decode(vector["public"].as_str().unwrap()).unwrap()).unwrap();
+        for case in vector["cases"].as_array().unwrap() {
+            let message = hex::decode(case["msg"].as_str().unwrap()).unwrap();
+            let signature = hex::decode(case["sig"].as_str().unwrap()).unwrap();
+            let hash = match algorithm {
+                "sha256" => Sha256::hash(&message).as_ref().to_vec(),
+                "sha384" => Sha384::hash(&message).as_ref().to_vec(),
+                "sha512" => Sha512::hash(&message).as_ref().to_vec(),
+                "sha3_256" => { let mut h = Sha3_256Context::new(); h.update(&message); h.finish().to_vec() },
+                "sha3_384" => { let mut h = Sha3_384Context::new(); h.update(&message); h.finish().to_vec() },
+                "sha3_512" => { let mut h = Sha3_512Context::new(); h.update(&message); h.finish().to_vec() },
+                _ => unreachable!(),
+            };
+            let actual = if vector["padding"] == "pss" {
+                key.verifying_key().verify_pss_prehashed(digest, &hash, &signature,
+                    PssVerifySalt::Exact(vector["salt"].as_u64().unwrap() as usize))
+            } else {
+                key.verifying_key().verify_pkcs1_prehashed(digest, &hash, &signature)
+            };
+            assert_eq!(actual.is_ok(), case["valid"].as_bool().unwrap(), "{algorithm} tcId {}", case["id"]);
+        }
+    }
+}
