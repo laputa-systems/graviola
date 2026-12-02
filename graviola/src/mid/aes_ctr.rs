@@ -35,7 +35,7 @@ impl Aes256Ctr {
     pub fn apply_keystream(&mut self, data: &mut [u8]) -> Result<(), Error> {
         let available = 16 - self.position;
         let needed = data.len().saturating_sub(available);
-        let blocks = needed / 16 + usize::from(needed % 16 != 0);
+        let blocks = needed.div_ceil(16);
         if blocks != 0 {
             let counter = self.next_counter.ok_or(Error::OutOfRange)?;
             counter.checked_add((blocks - 1) as u128).ok_or(Error::OutOfRange)?;
