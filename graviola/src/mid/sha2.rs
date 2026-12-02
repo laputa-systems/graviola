@@ -16,6 +16,13 @@ pub struct Sha256Context {
     nblocks: usize,
 }
 
+impl Drop for Sha256Context {
+    fn drop(&mut self) {
+        crate::low::zeroise(&mut self.h);
+        crate::low::zeroise_value(&mut self.nblocks);
+    }
+}
+
 impl Sha256Context {
     /// Start a new SHA256 hash computation.
     pub const fn new() -> Self {
@@ -38,8 +45,9 @@ impl Sha256Context {
 
         let bytes = self.blockwise.add_leading(bytes);
 
-        if let Some(block) = self.blockwise.take() {
+        if let Some(mut block) = self.blockwise.take() {
             self.update_blocks(&block);
+            crate::low::zeroise(&mut block);
         }
 
         let (whole_blocks, remainder) = {
@@ -126,9 +134,10 @@ impl Sha384Context {
 
     /// Complete the SHA384 computation, returning the hash output.
     pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
-        let inner = self.inner.finish();
-        // SAFETY: 48 is less than 64.
-        inner[..Self::OUTPUT_SZ].try_into().unwrap()
+        let mut inner = self.inner.finish();
+        let output = inner[..Self::OUTPUT_SZ].try_into().unwrap();
+        crate::low::zeroise(&mut inner);
+        output
     }
 
     /// The output size of SHA384.
@@ -141,6 +150,13 @@ pub struct Sha512Context {
     h: [u64; 8],
     blockwise: Blockwise<{ Self::BLOCK_SZ }>,
     nblocks: usize,
+}
+
+impl Drop for Sha512Context {
+    fn drop(&mut self) {
+        crate::low::zeroise(&mut self.h);
+        crate::low::zeroise_value(&mut self.nblocks);
+    }
 }
 
 impl Sha512Context {
@@ -171,8 +187,9 @@ impl Sha512Context {
 
         let bytes = self.blockwise.add_leading(bytes);
 
-        if let Some(block) = self.blockwise.take() {
+        if let Some(mut block) = self.blockwise.take() {
             self.update_blocks(&block);
+            crate::low::zeroise(&mut block);
         }
 
         let (whole_blocks, remainder) = {

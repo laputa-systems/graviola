@@ -7,6 +7,12 @@ pub(crate) struct Blockwise<const N: usize> {
     used: usize,
 }
 
+impl<const N: usize> Drop for Blockwise<N> {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
 impl<const N: usize> Blockwise<N> {
     pub(crate) const fn new() -> Self {
         Self {
@@ -97,6 +103,15 @@ impl<const N: usize> Blockwise<N> {
 pub(crate) enum FinalBlocks<const N: usize> {
     One([u8; N]),
     Two([[u8; N]; 2]),
+}
+
+impl<const N: usize> Drop for FinalBlocks<N> {
+    fn drop(&mut self) {
+        match self {
+            Self::One(block) => crate::low::zeroise(block),
+            Self::Two(blocks) => crate::low::zeroise(blocks.as_flattened_mut()),
+        }
+    }
 }
 
 impl<const N: usize> AsRef<[u8]> for FinalBlocks<N> {

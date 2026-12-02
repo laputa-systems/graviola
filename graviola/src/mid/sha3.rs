@@ -246,6 +246,12 @@ pub(crate) struct SqueezingSponge<const R: usize> {
     s: [u64; 25],
 }
 
+impl<const R: usize> Drop for SqueezingSponge<R> {
+    fn drop(&mut self) {
+        crate::low::zeroise(&mut self.s);
+    }
+}
+
 impl<const R: usize> SqueezingSponge<R> {
     /// Resume squeezing from `s`, which is owed a keccak-f.
     pub(crate) fn from_owed_state(s: [u64; 25]) -> Self {
@@ -429,8 +435,9 @@ impl<const R: usize, const PAD: u8> Sponge<R, PAD> {
     pub(crate) fn absorb(&mut self, bytes: &[u8]) {
         let bytes = self.buffer.add_leading(bytes);
 
-        if let Some(block) = self.buffer.take() {
+        if let Some(mut block) = self.buffer.take() {
             self.absorb_block(&block);
+            crate::low::zeroise(&mut block);
         }
 
         let (blocks, remainder) = bytes.as_chunks();
@@ -473,8 +480,9 @@ impl<const R: usize, const PAD: u8> Sponge<R, PAD> {
                 self.buffer.add_leading(&[0x80]);
             }
         }
-        let padded = self.buffer.take().unwrap();
+        let mut padded = self.buffer.take().unwrap();
         self.xor_block(&padded);
+        crate::low::zeroise(&mut padded);
     }
 
     fn absorb_block(&mut self, block: &[u8; R]) {

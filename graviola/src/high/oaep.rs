@@ -41,32 +41,44 @@ impl OaepDigest {
             Self::Sha1 => {
                 let mut ctx = sha1::Sha1::new();
                 for part in parts { ctx.update(part); }
-                output[..20].copy_from_slice(&ctx.finalize());
+                let mut digest = ctx.finalize();
+                output[..20].copy_from_slice(&digest);
+                low::zeroise(&mut digest);
             }
             Self::Sha256 => {
                 let mut ctx = Sha256::new();
                 for part in parts { ctx.update(part); }
-                output[..32].copy_from_slice(ctx.finish().as_ref());
+                let mut digest = ctx.finish();
+                output[..32].copy_from_slice(digest.as_ref());
+                low::zeroise(digest.as_mut());
             }
             Self::Sha384 => {
                 let mut ctx = Sha384::new();
                 for part in parts { ctx.update(part); }
-                output[..48].copy_from_slice(ctx.finish().as_ref());
+                let mut digest = ctx.finish();
+                output[..48].copy_from_slice(digest.as_ref());
+                low::zeroise(digest.as_mut());
             }
             Self::Sha512 => {
                 let mut ctx = Sha512::new();
                 for part in parts { ctx.update(part); }
-                output.copy_from_slice(ctx.finish().as_ref());
+                let mut digest = ctx.finish();
+                output.copy_from_slice(digest.as_ref());
+                low::zeroise(digest.as_mut());
             }
             Self::Sha3_256 => {
                 let mut ctx = Sha3_256Context::new();
                 for part in parts { ctx.update(part); }
-                output[..32].copy_from_slice(&ctx.finish());
+                let mut digest = ctx.finish();
+                output[..32].copy_from_slice(&digest);
+                low::zeroise(&mut digest);
             }
             Self::Sha3_512 => {
                 let mut ctx = Sha3_512Context::new();
                 for part in parts { ctx.update(part); }
-                output.copy_from_slice(&ctx.finish());
+                let mut digest = ctx.finish();
+                output.copy_from_slice(&digest);
+                low::zeroise(&mut digest);
             }
         }
     }
