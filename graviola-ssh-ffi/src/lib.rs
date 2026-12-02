@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
+mod ed25519;
+
 use graviola::aead::AesGcm;
 use graviola::key_agreement::x25519::{PublicKey, StaticPrivateKey};
 use std::slice;

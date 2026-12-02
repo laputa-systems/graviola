@@ -23,4 +23,10 @@ void graviola_ssh_gcm_free(graviola_ssh_gcm *ctx);
  * Returns 1 on success and 0 for an all-zero secret or another failure. */
 int graviola_ssh_x25519(const uint8_t key[32], const uint8_t peer[32], uint8_t output[32]);
 
+/* The 64-byte signing key is the 32-byte seed followed by its public key.
+ * Returns 1 on success, 0 on failure. Writable output must not overlap inputs. */
+int graviola_ssh_ed25519_public(const uint8_t seed[32], uint8_t public_key[32]);
+int graviola_ssh_ed25519_sign(const uint8_t key[64], const uint8_t *message, size_t len, uint8_t signature[64]);
+int graviola_ssh_ed25519_verify(const uint8_t public_key[32], const uint8_t signature[64], const uint8_t *message, size_t len);
+
 #endif
