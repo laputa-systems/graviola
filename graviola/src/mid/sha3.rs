@@ -71,12 +71,68 @@ impl Shake128 {
         }
     }
 
+    fn from_sponge(sponge: Shake128Sponge) -> Self {
+        Self {
+            sponge: sponge.absorb_final(),
+            buffer: [0u8; SHAKE_128_R_BYTES],
+            buffer_offset: SHAKE_128_R_BYTES,
+        }
+    }
+
     /// Read data from this instance into `output`.
     ///
     /// This does not fail.  It always fills `output`.
     pub fn read(&mut self, output: &mut [u8]) {
         self.sponge
             .shake_read(output, &mut self.buffer, &mut self.buffer_offset);
+    }
+}
+
+/// A cloneable context for incrementally absorbing a SHAKE128 message.
+///
+/// ```
+/// use graviola::hashing::sha3::Shake128Context;
+///
+/// let mut context = Shake128Context::new();
+/// context.update(b"message prefix");
+/// context.update(b" and suffix");
+/// let mut output = [0; 32];
+/// context.into_reader().read(&mut output);
+/// ```
+#[derive(Clone)]
+pub struct Shake128Context {
+    sponge: Shake128Sponge,
+}
+
+impl Shake128Context {
+    /// Start a new SHAKE128 computation.
+    pub const fn new() -> Self {
+        Self {
+            sponge: Sponge::<SHAKE_128_R_BYTES, SHAKE_PAD_BYTE>::new(),
+        }
+    }
+
+    /// Add `bytes` to the ongoing message.
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.sponge.absorb(bytes);
+    }
+
+    /// Finish absorbing and return a reader for the SHAKE128 output stream.
+    #[must_use = "read the returned SHAKE output stream"]
+    pub fn into_reader(self) -> Shake128 {
+        Shake128::from_sponge(self.sponge)
+    }
+}
+
+impl Default for Shake128Context {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl core::fmt::Debug for Shake128Context {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Shake128Context").finish_non_exhaustive()
     }
 }
 
@@ -212,6 +268,54 @@ impl Shake256 {
             }
         }
         crate::low::zeroise(states.as_flattened_mut());
+    }
+}
+
+/// A cloneable context for incrementally absorbing a SHAKE256 message.
+///
+/// ```
+/// use graviola::hashing::sha3::Shake256Context;
+///
+/// let mut context = Shake256Context::new();
+/// context.update(b"message prefix");
+/// context.update(b" and suffix");
+/// let mut output = [0; 64];
+/// context.into_reader().read(&mut output);
+/// ```
+#[derive(Clone)]
+pub struct Shake256Context {
+    sponge: Shake256Sponge,
+}
+
+impl Shake256Context {
+    /// Start a new SHAKE256 computation.
+    pub const fn new() -> Self {
+        Self {
+            sponge: Sponge::<SHAKE_256_R_BYTES, SHAKE_PAD_BYTE>::new(),
+        }
+    }
+
+    /// Add `bytes` to the ongoing message.
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.sponge.absorb(bytes);
+    }
+
+    /// Finish absorbing and return a reader for the SHAKE256 output stream.
+    #[must_use = "read the returned SHAKE output stream"]
+    pub fn into_reader(self) -> Shake256 {
+        Shake256::from_sponge(self.sponge)
+    }
+}
+
+impl Default for Shake256Context {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl core::fmt::Debug for Shake256Context {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Shake256Context").finish_non_exhaustive()
     }
 }
 
@@ -728,6 +832,80 @@ mod tests {
             i += len;
             len = ((len + 1) * 2) % short.len();
         }
+    }
+
+    #[test]
+    fn shake128_context_clone_and_multirate_known_answer() {
+        let message: Vec<u8> = (0..SHAKE_128_R_BYTES * 2 + 5)
+            .map(|i| (i * 13 + 7) as u8)
+            .collect();
+        let mut context = Shake128Context::new();
+        context.update(&message[..SHAKE_128_R_BYTES - 3]);
+        let mut fork = context.clone();
+        for part in message[SHAKE_128_R_BYTES - 3..].chunks(17) {
+            context.update(part);
+            fork.update(part);
+        }
+
+        let mut output = vec![0; SHAKE_128_R_BYTES * 2 + 1];
+        let mut reader = context.into_reader();
+        for part in output.chunks_mut(43) {
+            reader.read(part);
+        }
+        assert_eq!(
+            hex::encode(output),
+            "f9ed00f650b46fe12ba07dc58d24fc7f7d2e59891f8fe68696b87d6b08f78ace8c359d68f898f58fbd21a0703553cd76b28c13c850a312e912bc44e5d71d286d3b1a3e9cc743851b529fd1f90844e94f06854ff0749cbd69babfa81c9804abb0ce421dce3e40403bbf911062d446010407fc4e5f37a1f40f9ce9f006342157d0c4514951fefa97dade9742a381b92bc3450e0ae6a903da9b6ab0ae742902bf8cd376a1489c31a938d5a8fc0ec96085b2912da548780395ae8fb1ca14673d81e2189937b905c35c36be0ec881a2e3d2040b24a7a5283e7477aef602f834f8c4a4d3fcb3f7d06cd64594a1fa9db27e41f2e4861c54c1c6361beff49453d6834778a0a57b3af152d1cefda943c5ec6fc79dc6a6f3ea43cab1c6338c4924bf17b9e879187cb6d982396c7a108a01249c562bec5988a4cf86432f7d25a422fa934a529789abca7fd71298faa7ee6a74c7c584d2"
+        );
+
+        let mut forked_input = message;
+        forked_input.push(b'!');
+        fork.update(b"!");
+        let mut expected = vec![0; SHAKE_128_R_BYTES * 2 + 1];
+        let mut expected_reader = Shake128::new(&[&forked_input]);
+        expected_reader.read(&mut expected);
+        let mut fork_output = vec![0; expected.len()];
+        let mut fork_reader = fork.into_reader();
+        for part in fork_output.chunks_mut(29) {
+            fork_reader.read(part);
+        }
+        assert_eq!(fork_output, expected);
+    }
+
+    #[test]
+    fn shake256_context_clone_and_multirate_known_answer() {
+        let message: Vec<u8> = (0..SHAKE_256_R_BYTES * 2 + 5)
+            .map(|i| (i * 13 + 7) as u8)
+            .collect();
+        let mut context = Shake256Context::new();
+        context.update(&message[..SHAKE_256_R_BYTES - 3]);
+        let mut fork = context.clone();
+        for part in message[SHAKE_256_R_BYTES - 3..].chunks(17) {
+            context.update(part);
+            fork.update(part);
+        }
+
+        let mut output = vec![0; SHAKE_256_R_BYTES * 2 + 1];
+        let mut reader = context.into_reader();
+        for part in output.chunks_mut(43) {
+            reader.read(part);
+        }
+        assert_eq!(
+            hex::encode(output),
+            "affac64e94fb106f00a89801b1476b28fd0c3a6f1018c019753f55b24c39a625ebc7813c0e4ec9669a065db2ff7cbea05ad0fe80b4c628c1d2471c72bf61e28021eb0878a90be0776c586d486130cf2cab60a83a16a96c8fb7811feb35447d059f3da0dd3c6e708060eb890164121831c34200e07488019c0e009c1f9ef803d96f0eb840803f801e442bd57b1569432892f503d8d4a3f45da5a3c0b6521339940348420e2dabf9a8c63920de1ec5f1b761f8be56e4ea6237478a69bdc236a18aeb143a1c1f529b8ab13c4abf0da2d803c0f487a658bfd76b283914b2f7eefd8739ab57d2e1f74c8a0c4a30cd230898d739e7e211420e04e88afec704f0862de57dc257ef12c8f6f2e78f89fe380a62aaf1"
+        );
+
+        let mut forked_input = message;
+        forked_input.push(b'!');
+        fork.update(b"!");
+        let mut expected = vec![0; SHAKE_256_R_BYTES * 2 + 1];
+        let mut expected_reader = Shake256::new(&[&forked_input]);
+        expected_reader.read(&mut expected);
+        let mut fork_output = vec![0; expected.len()];
+        let mut fork_reader = fork.into_reader();
+        for part in fork_output.chunks_mut(29) {
+            fork_reader.read(part);
+        }
+        assert_eq!(fork_output, expected);
     }
 
     #[test]
