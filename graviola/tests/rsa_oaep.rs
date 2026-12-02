@@ -12,6 +12,8 @@ fn wycheproof_sha256_mgf1_sha1_label() {
     assert_eq!(key.decrypt(ciphertext, &label, params, &mut output).unwrap(), b"123400");
 }
 
+// Ciphertexts produced by stock Node 26.12.0 publicEncrypt with the fixture
+// key, OAEP label "node label", and plaintext "stock Node interoperability".
 #[test]
 fn stock_node_ciphertexts_and_roundtrips() {
     let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
