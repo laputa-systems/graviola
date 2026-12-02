@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
 use graviola::aead::AesGcm;
+use graviola::key_agreement::x25519::{PublicKey, StaticPrivateKey};
 use std::slice;
 
 #[cfg(panic = "abort")]
@@ -113,6 +114,33 @@ pub unsafe extern "C" fn graviola_ssh_gcm_free(ctx: *mut SshGcm) {
     }
 }
 
+/// Computes X25519 and returns 0 for an all-zero shared secret or other failure.
+///
+/// # Safety
+/// `key` and `peer` must each address 32 readable bytes. `output` must address
+/// 32 writable bytes and must not overlap either input.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn graviola_ssh_x25519(
+    key: *const u8, peer: *const u8, output: *mut u8,
+) -> i32 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if key.is_null() || peer.is_null() || output.is_null() || !graviola::util::is_cpu_supported() {
+            return 0;
+        }
+        // SAFETY: the caller guarantees 32 readable private-key bytes.
+        let key = unsafe { &*key.cast::<[u8; 32]>() };
+        // SAFETY: the caller guarantees 32 readable peer-key bytes.
+        let peer = unsafe { &*peer.cast::<[u8; 32]>() };
+        let private = StaticPrivateKey::from_array(key);
+        let public = PublicKey::from_array(peer);
+        let Ok(shared) = private.diffie_hellman(&public) else { return 0 };
+        // SAFETY: the caller guarantees 32 writable output bytes disjoint from inputs.
+        let output = unsafe { &mut *output.cast::<[u8; 32]>() };
+        output.copy_from_slice(&shared.0);
+        1
+    })).unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,6 +188,17 @@ mod tests {
         assert_eq!(tag, [0x58, 0xe2, 0xfc, 0xce, 0xfa, 0x7e, 0x30, 0x61, 0x36, 0x7f, 0x1d, 0x57, 0xa4, 0xe7, 0x45, 0x5a]);
         // SAFETY: the context is live and no references remain.
         unsafe { graviola_ssh_gcm_free(ctx) };
+    }
+
+
+    #[test]
+    fn x25519_rfc7748() {
+        let key = [0xa5, 0x46, 0xe3, 0x6b, 0xf0, 0x52, 0x7c, 0x9d, 0x3b, 0x16, 0x15, 0x4b, 0x82, 0x46, 0x5e, 0xdd, 0x62, 0x14, 0x4c, 0x0a, 0xc1, 0xfc, 0x5a, 0x18, 0x50, 0x6a, 0x22, 0x44, 0xba, 0x44, 0x9a, 0xc4];
+        let peer = [0xe6, 0xdb, 0x68, 0x67, 0x58, 0x30, 0x30, 0xdb, 0x35, 0x94, 0xc1, 0xa4, 0x24, 0xb1, 0x5f, 0x7c, 0x72, 0x66, 0x24, 0xec, 0x26, 0xb3, 0x35, 0x3b, 0x10, 0xa9, 0x03, 0xa6, 0xd0, 0xab, 0x1c, 0x4c];
+        let mut output = [0; 32];
+        // SAFETY: all arrays have 32 bytes and the writable output is disjoint.
+        assert_eq!(unsafe { graviola_ssh_x25519(key.as_ptr(), peer.as_ptr(), output.as_mut_ptr()) }, 1);
+        assert_eq!(output, [0xc3, 0xda, 0x55, 0x37, 0x9d, 0xe9, 0xc6, 0x90, 0x8e, 0x94, 0xea, 0x4d, 0xf2, 0x8d, 0x08, 0x4f, 0x32, 0xec, 0xcf, 0x03, 0x49, 0x1c, 0x71, 0xf7, 0x54, 0xb4, 0x07, 0x55, 0x77, 0xa2, 0x85, 0x52]);
     }
 
 }
