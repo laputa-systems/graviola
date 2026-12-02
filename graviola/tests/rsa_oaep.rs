@@ -23,6 +23,7 @@ fn stock_node_ciphertexts_and_roundtrips() {
         (OaepDigest::Sha384, include_bytes!("fixtures/stock-node-sha384.ct")),
         (OaepDigest::Sha512, include_bytes!("fixtures/stock-node-sha512.ct")),
         (OaepDigest::Sha3_256, include_bytes!("fixtures/stock-node-sha3-256.ct")),
+        (OaepDigest::Sha3_384, include_bytes!("fixtures/stock-node-sha3-384.ct")),
         (OaepDigest::Sha3_512, include_bytes!("fixtures/stock-node-sha3-512.ct")),
     ];
     for &(digest, ciphertext) in vectors {
