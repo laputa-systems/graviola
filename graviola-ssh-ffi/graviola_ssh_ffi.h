@@ -19,4 +19,8 @@ int graviola_ssh_gcm_decrypt(const graviola_ssh_gcm *ctx, const uint8_t nonce[12
     const uint8_t *aad, size_t aad_len, uint8_t *data, size_t len, const uint8_t tag[16]);
 void graviola_ssh_gcm_free(graviola_ssh_gcm *ctx);
 
+/* All buffers are 32 bytes; output must not overlap either input.
+ * Returns 1 on success and 0 for an all-zero secret or another failure. */
+int graviola_ssh_x25519(const uint8_t key[32], const uint8_t peer[32], uint8_t output[32]);
+
 #endif
