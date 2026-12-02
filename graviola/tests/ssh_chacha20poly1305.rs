@@ -1,6 +1,8 @@
 // Written for Graviola by Joe Birr-Pixton, 2024.
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
+#![cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+
 use graviola::aead::SshChaCha20Poly1305;
 
 #[test]

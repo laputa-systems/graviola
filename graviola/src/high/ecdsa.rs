@@ -5,7 +5,7 @@ use super::asn1::{self, Type};
 use super::curve::{
     Curve, MAX_SCALAR_LEN, MAX_UNCOMPRESSED_PUBLIC_KEY_LEN, PrivateKey, PublicKey, Scalar,
 };
-use super::hash::{Hash, HashContext, HashOutput, Sha256, Sha384, Sha512};
+use super::hash::{Hash, HashContext, HashOutput};
 use super::hmac_drbg::HmacDrbg;
 use super::pkcs8;
 use crate::error::{Error, KeyFormatError};
@@ -219,6 +219,8 @@ impl<C: Curve> SigningKey<C> {
         let mut random = [0; 16];
         SystemRandom.fill(&mut random)?;
         let mut fixed = [0; MAX_SCALAR_LEN * 2];
+        use super::hash::{Sha256, Sha384, Sha512};
+
         let fixed = match digest {
             HashOutput::Sha256(hash) => {
                 self.sign_digest_with_random::<Sha256>(hash, &random, &mut fixed)

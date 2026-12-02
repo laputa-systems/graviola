@@ -326,8 +326,20 @@ mod tests {
         if !is_x86_feature_detected!("avx512f") {
             return;
         }
-        // SAFETY: AVX-512F was detected above.
-        unsafe { check_high_zmm_registers() };
+        if std::env::var_os("GRAVIOLA_CPU_DISABLE_avx512f").is_some() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .arg("--exact")
+                .arg("low::x86_64::cpu::tests::leave_clears_high_zmm_registers")
+                .env_remove("GRAVIOLA_CPU_DISABLE_avx512f")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let mut registers = [[0xffu8; 64]; 16];
+        // SAFETY: AVX-512F is present and the output holds all sixteen registers.
+        unsafe { capture_high_zmm_registers(&mut registers, leave_for_test) };
+        assert_eq!(registers, [[0u8; 64]; 16]);
     }
 
     #[inline(never)]
@@ -335,52 +347,48 @@ mod tests {
         leave_cpu_state(0);
     }
 
-    #[target_feature(enable = "avx512f")]
-    unsafe fn check_high_zmm_registers() {
-        let mut registers = [[0xffu8; 64]; 16];
-        // SAFETY: the buffer is writable, the called function follows the C register
-        // convention on this platform, and all caller-saved registers are clobbered.
-        unsafe {
-            core::arch::asm!(
-                "vpternlogd zmm16, zmm16, zmm16, 0xff",
-                "vpternlogd zmm17, zmm17, zmm17, 0xff",
-                "vpternlogd zmm18, zmm18, zmm18, 0xff",
-                "vpternlogd zmm19, zmm19, zmm19, 0xff",
-                "vpternlogd zmm20, zmm20, zmm20, 0xff",
-                "vpternlogd zmm21, zmm21, zmm21, 0xff",
-                "vpternlogd zmm22, zmm22, zmm22, 0xff",
-                "vpternlogd zmm23, zmm23, zmm23, 0xff",
-                "vpternlogd zmm24, zmm24, zmm24, 0xff",
-                "vpternlogd zmm25, zmm25, zmm25, 0xff",
-                "vpternlogd zmm26, zmm26, zmm26, 0xff",
-                "vpternlogd zmm27, zmm27, zmm27, 0xff",
-                "vpternlogd zmm28, zmm28, zmm28, 0xff",
-                "vpternlogd zmm29, zmm29, zmm29, 0xff",
-                "vpternlogd zmm30, zmm30, zmm30, 0xff",
-                "vpternlogd zmm31, zmm31, zmm31, 0xff",
-                "xor edi, edi",
-                "call {leave}",
-                "vmovdqu64 [r12 + 0], zmm16",
-                "vmovdqu64 [r12 + 64], zmm17",
-                "vmovdqu64 [r12 + 128], zmm18",
-                "vmovdqu64 [r12 + 192], zmm19",
-                "vmovdqu64 [r12 + 256], zmm20",
-                "vmovdqu64 [r12 + 320], zmm21",
-                "vmovdqu64 [r12 + 384], zmm22",
-                "vmovdqu64 [r12 + 448], zmm23",
-                "vmovdqu64 [r12 + 512], zmm24",
-                "vmovdqu64 [r12 + 576], zmm25",
-                "vmovdqu64 [r12 + 640], zmm26",
-                "vmovdqu64 [r12 + 704], zmm27",
-                "vmovdqu64 [r12 + 768], zmm28",
-                "vmovdqu64 [r12 + 832], zmm29",
-                "vmovdqu64 [r12 + 896], zmm30",
-                "vmovdqu64 [r12 + 960], zmm31",
-                leave = sym leave_for_test,
-                in("r12") registers.as_mut_ptr(),
-                clobber_abi("C"),
-            );
-        }
-        assert_eq!(registers, [[0u8; 64]; 16]);
+    #[unsafe(naked)]
+    unsafe extern "sysv64" fn capture_high_zmm_registers(
+        _output: &mut [[u8; 64]; 16],
+        _leave: extern "C" fn(),
+    ) {
+        core::arch::naked_asm!(
+            "vpternlogd zmm16, zmm16, zmm16, 0xff",
+            "vpternlogd zmm17, zmm17, zmm17, 0xff",
+            "vpternlogd zmm18, zmm18, zmm18, 0xff",
+            "vpternlogd zmm19, zmm19, zmm19, 0xff",
+            "vpternlogd zmm20, zmm20, zmm20, 0xff",
+            "vpternlogd zmm21, zmm21, zmm21, 0xff",
+            "vpternlogd zmm22, zmm22, zmm22, 0xff",
+            "vpternlogd zmm23, zmm23, zmm23, 0xff",
+            "vpternlogd zmm24, zmm24, zmm24, 0xff",
+            "vpternlogd zmm25, zmm25, zmm25, 0xff",
+            "vpternlogd zmm26, zmm26, zmm26, 0xff",
+            "vpternlogd zmm27, zmm27, zmm27, 0xff",
+            "vpternlogd zmm28, zmm28, zmm28, 0xff",
+            "vpternlogd zmm29, zmm29, zmm29, 0xff",
+            "vpternlogd zmm30, zmm30, zmm30, 0xff",
+            "vpternlogd zmm31, zmm31, zmm31, 0xff",
+            "push rdi",
+            "call rsi",
+            "pop rdi",
+            "vmovdqu64 [rdi + 0], zmm16",
+            "vmovdqu64 [rdi + 64], zmm17",
+            "vmovdqu64 [rdi + 128], zmm18",
+            "vmovdqu64 [rdi + 192], zmm19",
+            "vmovdqu64 [rdi + 256], zmm20",
+            "vmovdqu64 [rdi + 320], zmm21",
+            "vmovdqu64 [rdi + 384], zmm22",
+            "vmovdqu64 [rdi + 448], zmm23",
+            "vmovdqu64 [rdi + 512], zmm24",
+            "vmovdqu64 [rdi + 576], zmm25",
+            "vmovdqu64 [rdi + 640], zmm26",
+            "vmovdqu64 [rdi + 704], zmm27",
+            "vmovdqu64 [rdi + 768], zmm28",
+            "vmovdqu64 [rdi + 832], zmm29",
+            "vmovdqu64 [rdi + 896], zmm30",
+            "vmovdqu64 [rdi + 960], zmm31",
+            "ret",
+        );
     }
 }

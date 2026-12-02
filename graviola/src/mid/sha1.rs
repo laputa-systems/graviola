@@ -15,7 +15,7 @@ use crate::low::Blockwise;
 pub struct Sha1Context {
     h: [u32; 5],
     blockwise: Blockwise<{ Self::BLOCK_SZ }>,
-    nblocks: usize,
+    nblocks: u64,
 }
 
 impl Sha1Context {
@@ -53,19 +53,13 @@ impl Sha1Context {
 
     /// Complete the SHA1 computation, returning the hash output.
     pub fn finish(mut self) -> [u8; Self::OUTPUT_SZ] {
-        let bytes = self
+        let bits = self
             .nblocks
-            .checked_mul(Self::BLOCK_SZ)
-            .and_then(|bytes| bytes.checked_add(self.blockwise.used()))
-            .unwrap();
-
-        let bits = bytes
-            .checked_mul(8)
+            .checked_mul(Self::BLOCK_SZ as u64 * 8)
+            .and_then(|bits| bits.checked_add(self.blockwise.used() as u64 * 8))
             .expect("excess data processed by hash function");
 
-        let last_blocks = self
-            .blockwise
-            .md_pad_with_length(&(bits as u64).to_be_bytes());
+        let last_blocks = self.blockwise.md_pad_with_length(&bits.to_be_bytes());
         self.update_blocks(last_blocks.as_ref());
 
         let mut r = [0u8; Self::OUTPUT_SZ];
@@ -79,7 +73,9 @@ impl Sha1Context {
         debug_assert!(blocks.len().is_multiple_of(Self::BLOCK_SZ));
         if !blocks.is_empty() {
             sha1_compress_blocks(&mut self.h, blocks);
-            self.nblocks = self.nblocks.saturating_add(blocks.len() / Self::BLOCK_SZ);
+            self.nblocks = self
+                .nblocks
+                .saturating_add((blocks.len() / Self::BLOCK_SZ) as u64);
         }
     }
 
@@ -182,6 +178,17 @@ mod tests {
             ctx.update(message);
             assert_eq!(&ctx.finish(), expected);
         }
+    }
+
+    #[test]
+    fn sha1_padding_includes_the_high_length_word() {
+        let mut ctx = Sha1Context::new();
+        ctx.nblocks = 1 << 23;
+        ctx.update(b"abc");
+        assert_eq!(
+            &ctx.finish(),
+            b"\x70\xb6\x4c\x9a\xf3\xed\xb0\x8d\x2c\x55\xec\xe5\xb6\x74\x7e\x1d\x13\x7a\x83\x7b"
+        );
     }
 
     #[test]
