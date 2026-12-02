@@ -140,6 +140,16 @@ fn pkcs1_type1_recovers_published_signature_and_roundtrips() {
     expected_published.extend_from_slice(Sha256::hash(b"").as_ref());
     assert_eq!(published.verifying_key().recover_pkcs1_message(
         include_bytes!("fixtures/wycheproof-pkcs1-sha256-1.sig"), &mut recovered).unwrap(), expected_published);
+    let leading_key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/stock-rsa-2050.pk8")).unwrap();
+    let leading_signature = include_bytes!("fixtures/stock-rsa-2050-leading-zero.sig");
+    assert_eq!(leading_signature[0], 0);
+    let leading_hash = Sha256::hash(include_bytes!("fixtures/stock-rsa-2050-leading-zero.msg"));
+    let mut expected_leading = hex::decode("3031300d060960864801650304020105000420").unwrap();
+    expected_leading.extend_from_slice(leading_hash.as_ref());
+    assert_eq!(leading_key.public_key().verifying_key().recover_pkcs1_message(
+        &leading_signature[1..], &mut recovered).unwrap(), expected_leading);
+    assert!(leading_key.public_key().verifying_key().verify_pkcs1_prehashed(
+        SignatureDigest::Sha256, leading_hash.as_ref(), &leading_signature[1..]).is_err());
     let private = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
     let public = private.public_key();
     let hash = Sha256::hash(b"abc");
