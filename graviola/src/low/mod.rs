@@ -35,8 +35,8 @@ pub(crate) use generic::blockwise::Blockwise;
 pub(crate) use generic::ct_copy::{ct_copy, ct_select_i16};
 pub(crate) use generic::ct_equal::ct_equal;
 pub(crate) use generic::poly1305;
-pub(crate) use generic::zeroise::zeroise;
 pub(crate) use generic::sha3::KECCAK_RC;
+pub(crate) use generic::zeroise::zeroise;
 
 full_platform! {
     mod entry;
