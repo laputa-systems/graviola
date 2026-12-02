@@ -167,6 +167,19 @@ impl VerifyingKey {
         self._verify_pkcs1(signature, digest_info(digest), digest.as_ref())
     }
 
+    /// Verifies an existing PKCS#1 v1.5 signature over a legacy SHA-1 digest.
+    ///
+    /// SHA-1 does not provide collision resistance. Use this only when reading
+    /// an existing format that requires SHA-1 signatures.
+    pub fn verify_legacy_pkcs1_sha1_digest(
+        &self,
+        signature: &[u8],
+        digest: &[u8; 20],
+    ) -> Result<(), Error> {
+        let _entry = Entry::new_public();
+        self._verify_pkcs1(signature, pkcs1::DIGESTINFO_SHA1, digest)
+    }
+
     fn _verify_pkcs1(
         &self,
         signature: &[u8],
