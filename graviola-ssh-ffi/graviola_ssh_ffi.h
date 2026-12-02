@@ -29,4 +29,12 @@ int graviola_ssh_ed25519_public(const uint8_t seed[32], uint8_t public_key[32]);
 int graviola_ssh_ed25519_sign(const uint8_t key[64], const uint8_t *message, size_t len, uint8_t signature[64]);
 int graviola_ssh_ed25519_verify(const uint8_t public_key[32], const uint8_t signature[64], const uint8_t *message, size_t len);
 
+typedef struct graviola_ssh_chacha graviola_ssh_chacha;
+/* Key material must be unique per SSH key exchange or key file. */
+graviola_ssh_chacha *graviola_ssh_chacha_new(const uint8_t key[64]);
+int graviola_ssh_chacha_length(const graviola_ssh_chacha *ctx, uint32_t seq, const uint8_t input[4], uint8_t output[4]);
+int graviola_ssh_chacha_seal(const graviola_ssh_chacha *ctx, uint32_t seq, size_t aad_len, uint8_t *data, size_t len, uint8_t tag[16]);
+int graviola_ssh_chacha_open(const graviola_ssh_chacha *ctx, uint32_t seq, size_t aad_len, uint8_t *data, size_t len, const uint8_t tag[16]);
+void graviola_ssh_chacha_free(graviola_ssh_chacha *ctx);
+
 #endif

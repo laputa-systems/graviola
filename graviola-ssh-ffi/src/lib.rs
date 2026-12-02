@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
+mod chachapoly;
 mod ed25519;
 
 use graviola::aead::AesGcm;
