@@ -450,8 +450,11 @@ impl Scalar<P521> for P521Scalar {
     }
 
     fn write_bytes(&self, target: &mut [u8]) {
+        let target = target
+            .get_mut(..Self::LEN_BYTES)
+            .expect("target must fit scalar");
         let mut encoded = self.0.as_bytes();
-        target[..Self::LEN_BYTES].copy_from_slice(&encoded);
+        target.copy_from_slice(&encoded);
         crate::low::zeroise(&mut encoded);
     }
 }
