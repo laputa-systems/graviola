@@ -242,6 +242,15 @@ mod ct_tests {
     use crate::Error;
 
     #[test]
+    fn decrypt_sha3_384_stock_vector() {
+        let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("../../tests/fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+        let ciphertext = include_bytes!("../../tests/fixtures/stock-node-sha3-384.ct");
+        let params = OaepParameters { digest: OaepDigest::Sha3_384, mgf1_digest: OaepDigest::Sha3_384 };
+        let mut out = [0u8; 256];
+        assert_eq!(key.decrypt(ciphertext, b"node label", params, &mut out).unwrap(), b"stock Node interoperability");
+    }
+
+    #[test]
     fn decrypt_valid_vector_and_reject_wrong_label() {
         let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("../../tests/fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
         let ciphertext = include_bytes!("../../tests/fixtures/wycheproof-oaep-sha256-sha1-9.ct");
