@@ -359,6 +359,10 @@ pub struct P521PrivateKey(p521::Scalar);
 
 impl P521PrivateKey {
     /// Return the corresponding public key as a 133-byte X9.62 uncompressed point.
+    ///
+    /// # Panics
+    ///
+    /// Panics if scalar multiplication fails to produce a finite point.
     pub fn public_key_uncompressed(&self) -> [u8; 133] {
         p521::public_key_uncompressed(&self.0)
     }
@@ -400,6 +404,10 @@ pub struct P521PublicKey([u64; 27]);
 
 impl P521PublicKey {
     /// Return this key as a 133-byte X9.62 uncompressed point.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the validated point becomes the point at infinity.
     pub fn as_bytes_uncompressed(&self) -> [u8; 133] {
         p521::encode_public_point(&self.0)
     }
