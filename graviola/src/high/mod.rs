@@ -14,4 +14,5 @@ pub(super) mod oaep;
 pub(super) mod pkcs1;
 pub(super) mod pkcs8;
 pub(super) mod rsa;
+pub(super) mod rsa_prehashed;
 pub(super) mod util;

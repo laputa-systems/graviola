@@ -1,0 +1,94 @@
+use graviola::hashing::{Hash, Sha256};
+use graviola::hashing::sha3::Sha3_384Context;
+use graviola::public_key_encryption::rsa::OaepPrivateKey;
+use graviola::signing::rsa::{PssSignSalt, PssVerifySalt, SignatureDigest};
+
+#[test]
+fn stock_prehashed_signatures_and_salt_lengths() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let public = key.public_key();
+    let message = b"prehashed RSA interoperability";
+    let sha256 = Sha256::hash(message);
+    let mut sha3 = Sha3_384Context::new();
+    sha3.update(message);
+    let sha3 = sha3.finish();
+    let vectors: &[(SignatureDigest, &[u8], &[u8], &[(usize, &[u8])])] = &[
+        (SignatureDigest::Sha256, sha256.as_ref(), include_bytes!("fixtures/stock-sha256-pkcs1.sig"), &[
+            (0, include_bytes!("fixtures/stock-sha256-pss-0.sig")),
+            (32, include_bytes!("fixtures/stock-sha256-pss-32.sig")),
+            (222, include_bytes!("fixtures/stock-sha256-pss-222.sig")),
+        ]),
+        (SignatureDigest::Sha3_384, &sha3, include_bytes!("fixtures/stock-sha3-384-pkcs1.sig"), &[
+            (0, include_bytes!("fixtures/stock-sha3-384-pss-0.sig")),
+            (48, include_bytes!("fixtures/stock-sha3-384-pss-48.sig")),
+            (206, include_bytes!("fixtures/stock-sha3-384-pss-206.sig")),
+        ]),
+    ];
+    for &(digest, hash, pkcs1, pss) in vectors {
+        public.verifying_key().verify_pkcs1_prehashed(digest, hash, pkcs1).unwrap();
+        let mut signature = [0u8; 256];
+        assert_eq!(key.signing_key().sign_pkcs1_prehashed(digest, hash, &mut signature).unwrap(), pkcs1);
+        for &(salt, signature) in pss {
+            public.verifying_key().verify_pss_prehashed(digest, hash, signature, PssVerifySalt::Exact(salt)).unwrap();
+            public.verifying_key().verify_pss_prehashed(digest, hash, signature, PssVerifySalt::Auto).unwrap();
+            let mut generated = [0u8; 256];
+            let signed = key.signing_key().sign_pss_prehashed(digest, hash, PssSignSalt::Exact(salt), &mut generated).unwrap();
+            public.verifying_key().verify_pss_prehashed(digest, hash, signed, PssVerifySalt::Exact(salt)).unwrap();
+        }
+    }
+}
+
+#[test]
+fn published_wycheproof_signatures() {
+    use graviola::public_key_encryption::rsa::OaepPublicKey;
+    let hash = Sha256::hash(b"");
+    let pkcs1 = OaepPublicKey::from_spki_der(include_bytes!("fixtures/wycheproof-pkcs1-sha256-public.der")).unwrap();
+    pkcs1.verifying_key().verify_pkcs1_prehashed(SignatureDigest::Sha256, hash.as_ref(),
+        include_bytes!("fixtures/wycheproof-pkcs1-sha256-1.sig")).unwrap();
+    let pss = OaepPublicKey::from_spki_der(include_bytes!("fixtures/wycheproof-pss-sha256-public.der")).unwrap();
+    pss.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(),
+        include_bytes!("fixtures/wycheproof-pss-sha256-1.sig"), PssVerifySalt::Digest).unwrap();
+}
+
+#[test]
+fn stock_pss_signatures_with_non_byte_aligned_moduli() {
+    let vectors: &[(&[u8], &[u8])] = &[
+        (include_bytes!("fixtures/stock-rsa-2049.pk8"), include_bytes!("fixtures/stock-rsa-2049-pss.sig")),
+        (include_bytes!("fixtures/stock-rsa-2050.pk8"), include_bytes!("fixtures/stock-rsa-2050-pss.sig")),
+        (include_bytes!("fixtures/stock-rsa-2055.pk8"), include_bytes!("fixtures/stock-rsa-2055-pss.sig")),
+        (include_bytes!("fixtures/stock-rsa-2056.pk8"), include_bytes!("fixtures/stock-rsa-2056-pss.sig")),
+    ];
+    let hash = Sha256::hash(b"unaligned RSA modulus");
+    for &(der, signature) in vectors {
+        let key = OaepPrivateKey::from_pkcs8_der(der).unwrap();
+        let public = key.public_key();
+        public.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), signature, PssVerifySalt::Auto).unwrap();
+        let mut out = [0; 1024];
+        let generated = key.signing_key().sign_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), PssSignSalt::Maximum, &mut out).unwrap();
+        public.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), generated, PssVerifySalt::Auto).unwrap();
+    }
+}
+
+#[test]
+fn stock_signature_with_leading_zero_is_modulus_length() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/stock-rsa-2050.pk8")).unwrap();
+    let hash = Sha256::hash(include_bytes!("fixtures/stock-rsa-2050-leading-zero.msg"));
+    let expected = include_bytes!("fixtures/stock-rsa-2050-leading-zero.sig");
+    assert_eq!(expected[0], 0);
+    let mut out = [0u8; 257];
+    assert_eq!(key.signing_key().sign_pkcs1_prehashed(SignatureDigest::Sha256, hash.as_ref(), &mut out).unwrap(), expected);
+}
+
+#[test]
+fn prehash_and_pss_salt_boundaries() {
+    use graviola::Error;
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let hash = Sha256::hash(b"prehashed RSA interoperability");
+    let signature = include_bytes!("fixtures/stock-sha256-pss-32.sig");
+    let public = key.public_key();
+    assert_eq!(public.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), signature, PssVerifySalt::Exact(0)), Err(Error::BadSignature));
+    assert_eq!(public.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, &hash.as_ref()[..31], signature, PssVerifySalt::Auto), Err(Error::WrongLength));
+    let mut out = [0xa5; 256];
+    assert_eq!(key.signing_key().sign_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), PssSignSalt::Exact(223), &mut out), Err(Error::OutOfRange));
+    assert_eq!(out, [0xa5; 256]);
+}

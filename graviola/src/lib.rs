@@ -150,6 +150,7 @@ pub mod signing {
     /// RSA signatures.
     pub mod rsa {
         pub use crate::high::rsa::{KeySize, SigningKey, VerifyingKey};
+        pub use crate::high::rsa_prehashed::{PssSignSalt, PssVerifySalt, SignatureDigest};
     }
 
     /// ECDSA signatures.

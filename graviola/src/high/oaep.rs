@@ -31,7 +31,7 @@ pub enum OaepDigest {
 }
 
 impl OaepDigest {
-    fn size(self) -> usize {
+    pub(super) fn size(self) -> usize {
         match self {
             Self::Sha1 => 20,
             Self::Sha256 | Self::Sha3_256 => 32,
@@ -40,7 +40,7 @@ impl OaepDigest {
         }
     }
 
-    fn hash(self, parts: &[&[u8]], output: &mut [u8; 64]) {
+    pub(super) fn hash(self, parts: &[&[u8]], output: &mut [u8; 64]) {
         match self {
             Self::Sha1 => {
                 let mut ctx = sha1::Sha1::new();
@@ -109,7 +109,7 @@ impl<const N: usize> Drop for SecretBytes<N> {
     fn drop(&mut self) { low::zeroise(&mut self.0); }
 }
 
-fn mgf1_xor(hash: OaepDigest, seed: &[u8], out: &mut [u8]) {
+pub(super) fn mgf1_xor(hash: OaepDigest, seed: &[u8], out: &mut [u8]) {
     let mut digest = SecretBytes([0; 64]);
     for (counter, chunk) in out.chunks_mut(hash.size()).enumerate() {
         hash.hash(&[seed, &(counter as u32).to_be_bytes()], &mut digest.0);
