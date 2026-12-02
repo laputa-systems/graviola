@@ -53,3 +53,21 @@ fn wycheproof_sha1_and_sha2_empty_messages() {
         assert_eq!(key.decrypt(ciphertext, b"", params, &mut out).unwrap(), b"");
     }
 }
+
+// Generic malformed padding vectors tcIds 16, 18 and 19 from Wycheproof
+// d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9, covering the padding and delimiter.
+#[test]
+fn wycheproof_invalid_padding_is_uniform_and_does_not_write_plaintext() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let vectors: &[&[u8]] = &[
+        include_bytes!("fixtures/wycheproof-oaep-sha256-sha1-16.ct"),
+        include_bytes!("fixtures/wycheproof-oaep-sha256-sha1-18.ct"),
+        include_bytes!("fixtures/wycheproof-oaep-sha256-sha1-19.ct"),
+    ];
+    let params = OaepParameters { digest: OaepDigest::Sha256, mgf1_digest: OaepDigest::Sha1 };
+    for ciphertext in vectors {
+        let mut out = [0xa5; 256];
+        assert_eq!(key.decrypt(ciphertext, b"", params, &mut out), Err(Error::DecryptFailed));
+        assert_eq!(out, [0xa5; 256]);
+    }
+}
