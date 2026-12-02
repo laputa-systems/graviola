@@ -57,9 +57,10 @@ pub unsafe extern "C" fn graviola_ssh_gcm_encrypt(
         };
         // SAFETY: the caller guarantees `len` writable, disjoint bytes.
         let data = unsafe { slice::from_raw_parts_mut(data, len) };
-        // SAFETY: the caller guarantees 16 writable, disjoint tag bytes.
-        let tag = unsafe { &mut *tag.cast::<[u8; 16]>() };
-        ctx.0.encrypt(nonce, aad, data, tag);
+        let mut computed_tag = [0u8; 16];
+        ctx.0.encrypt(nonce, aad, data, &mut computed_tag);
+        // SAFETY: the caller guarantees 16 writable bytes disjoint from inputs and data.
+        unsafe { core::ptr::copy_nonoverlapping(computed_tag.as_ptr(), tag, computed_tag.len()) };
         1
     })).unwrap_or(0)
 }
@@ -182,9 +183,11 @@ mod tests {
         assert!(!ctx.is_null());
         let nonce = [0; 12];
         let mut data = [];
-        let mut tag = [0; 16];
+        let mut tag = core::mem::MaybeUninit::<[u8; 16]>::uninit();
         // SAFETY: all nonempty buffers are valid and disjoint; AAD is empty.
-        assert_eq!(unsafe { graviola_ssh_gcm_encrypt(ctx, nonce.as_ptr(), core::ptr::null(), 0, data.as_mut_ptr(), 0, tag.as_mut_ptr()) }, 1);
+        assert_eq!(unsafe { graviola_ssh_gcm_encrypt(ctx, nonce.as_ptr(), core::ptr::null(), 0, data.as_mut_ptr(), 0, tag.as_mut_ptr().cast()) }, 1);
+        // SAFETY: successful encryption initializes all 16 tag bytes.
+        let tag = unsafe { tag.assume_init() };
         assert_eq!(tag, [0x58, 0xe2, 0xfc, 0xce, 0xfa, 0x7e, 0x30, 0x61, 0x36, 0x7f, 0x1d, 0x57, 0xa4, 0xe7, 0x45, 0x5a]);
         // SAFETY: the context is live and no references remain.
         unsafe { graviola_ssh_gcm_free(ctx) };
