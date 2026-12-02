@@ -43,3 +43,47 @@ fn truncated_sha2_digests() {
         "0837a11d994d5aa860d06917a8a0f63e3111b95633deeb15eed9949376f37d36"
     );
 }
+
+#[test]
+fn legacy_and_truncated_hmac() {
+    use graviola::hashing::hmac::{HmacSha1, HmacSha224, HmacSha512_224, HmacSha512_256};
+
+    macro_rules! check {
+        ($context:ty, $short:literal, $long:literal) => {{
+            let long_key = core::array::from_fn::<_, 200, _>(|i| i as u8);
+            for (key, expected) in [(b"key".as_slice(), $short), (&long_key, $long)] {
+                let mut mac = <$context>::new(key);
+                mac.update(b"mess");
+                let mut other = mac.clone();
+                other.update(b"ages");
+                mac.update(b"age");
+                let expected = hex::decode(expected).unwrap();
+                mac.clone().verify(&expected).unwrap();
+                assert!(other.verify(&expected).is_err());
+                assert!(mac.clone().verify(&expected[..expected.len() - 1]).is_err());
+                assert_eq!(mac.finish().as_slice(), expected);
+            }
+        }};
+    }
+
+    check!(
+        HmacSha1,
+        "2088df74d5f2146b48146caf4965377e9d0be3a4",
+        "c9cadaddeb94ba89b56c356fe20edb3eb659ffac"
+    );
+    check!(
+        HmacSha224,
+        "a0b5eecae3f74f0561a8da6f389f78f1a3895c8c183c31c1756d7925",
+        "64a2a146af851e6ccbbcd365664cfb2b3b15795fb71b95fea9f253a8"
+    );
+    check!(
+        HmacSha512_224,
+        "a91f4cc5899885cf394e5e31aa17b3bcc7c9599252d14d2a978a159d",
+        "7dd5db0792cbcac69a9d611d4ff071f065dfc6f7f91801026a572ca8"
+    );
+    check!(
+        HmacSha512_256,
+        "85dffcd3e78dd21a09e8c7b21e6290eed868cb37d64ab7702e8809b9010f0cee",
+        "f33e320a2bf54435f1b9e0792b0ff01afb3785e31a0b44f232c82080a099b556"
+    );
+}
