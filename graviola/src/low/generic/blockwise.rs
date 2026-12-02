@@ -15,6 +15,11 @@ impl<const N: usize> Blockwise<N> {
         }
     }
 
+    pub(crate) fn clear(&mut self) {
+        crate::low::zeroise(&mut self.buffer);
+        self.used = 0;
+    }
+
     pub(crate) const fn used(&self) -> usize {
         self.used
     }

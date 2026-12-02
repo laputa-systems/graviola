@@ -3,7 +3,7 @@
 
 use crate::Error;
 use crate::low::ghash::{Ghash, GhashTable};
-use crate::low::{AesKey, Entry, aes_gcm, ct_equal};
+use crate::low::{AesKey, Entry, aes_gcm, ct_equal, zeroise};
 
 /// An AES-GCM key.
 ///
@@ -37,6 +37,11 @@ impl AesGcm {
         let gh = GhashTable::new(h);
 
         Self { key, gh }
+    }
+
+    /// Start incremental encryption. The nonce must be unique for this key.
+    pub fn into_encryptor(self, nonce: &[u8; 12], aad: &[u8]) -> Result<AesGcmEncryptor, Error> {
+        AesGcmEncryptor::from_cipher(self, nonce, aad)
     }
 
     /// Encrypts the given message.
@@ -131,6 +136,107 @@ impl AesGcm {
         y0[..12].copy_from_slice(nonce);
         y0[15] = 0x01;
         y0
+    }
+}
+
+/// Incremental AES-GCM encryption of one message.
+pub struct AesGcmEncryptor {
+    cipher: AesGcm,
+    counter: [u8; 16],
+    mask: [u8; 16],
+    stream: [u8; 16],
+    stream_used: usize,
+    auth: [u8; 16],
+    pending: [u8; 16],
+    pending_len: usize,
+    aad_len: u64,
+    data_len: u64,
+}
+
+impl AesGcmEncryptor {
+    /// Start one message. The nonce must be unique for the key.
+    ///
+    /// Returns `WrongLength` for an unsupported key and `OutOfRange` for oversized AAD.
+    pub fn new(key: &[u8], nonce: &[u8; 12], aad: &[u8]) -> Result<Self, Error> {
+        if key.len() != 16 && key.len() != 32 { return Err(Error::WrongLength); }
+        Self::from_cipher(AesGcm::new(key), nonce, aad)
+    }
+
+    fn from_cipher(cipher: AesGcm, nonce: &[u8; 12], aad: &[u8]) -> Result<Self, Error> {
+        let aad_len = u64::try_from(aad.len()).map_err(|_| Error::OutOfRange)?;
+        if aad_len > u64::MAX / 8 { return Err(Error::OutOfRange); }
+        let _entry = Entry::new_secret();
+        let counter = cipher.nonce_to_y0(nonce);
+        let mut mask = counter;
+        cipher.key.encrypt_block(&mut mask);
+        let mut ghash = Ghash::new(&cipher.gh);
+        ghash.add(aad);
+        let auth = ghash.into_bytes();
+        Ok(Self { cipher, counter, mask, stream: [0; 16], stream_used: 16,
+                  auth, pending: [0; 16], pending_len: 0, aad_len, data_len: 0 })
+    }
+
+    /// Encrypt bytes in place. Returns `OutOfRange` before exceeding the GCM message limit.
+    pub fn update(&mut self, data: &mut [u8]) -> Result<(), Error> {
+        let len = u64::try_from(data.len()).map_err(|_| Error::OutOfRange)?;
+        let total = self.data_len.checked_add(len).ok_or(Error::OutOfRange)?;
+        if total > ((1u64 << 32) - 2) * 16 { return Err(Error::OutOfRange); }
+        let _entry = Entry::new_secret();
+        for byte in data.iter_mut() {
+            if self.stream_used == 16 {
+                let next = u32::from_be_bytes(self.counter[12..].try_into().unwrap()).wrapping_add(1);
+                self.counter[12..].copy_from_slice(&next.to_be_bytes());
+                self.stream = self.counter;
+                self.cipher.key.encrypt_block(&mut self.stream);
+                self.stream_used = 0;
+            }
+            *byte ^= self.stream[self.stream_used];
+            self.stream_used += 1;
+        }
+        let mut ghash = Ghash::from_bytes(&self.cipher.gh, self.auth);
+        let mut remaining: &[u8] = data;
+        if self.pending_len != 0 {
+            let take = (16 - self.pending_len).min(remaining.len());
+            self.pending[self.pending_len..self.pending_len + take].copy_from_slice(&remaining[..take]);
+            self.pending_len += take;
+            remaining = &remaining[take..];
+            if self.pending_len < 16 {
+                self.data_len = total;
+                return Ok(());
+            }
+            ghash.add(&self.pending);
+            self.pending_len = 0;
+        }
+        let whole = remaining.len() / 16 * 16;
+        ghash.add(&remaining[..whole]);
+        self.pending[..remaining.len() - whole].copy_from_slice(&remaining[whole..]);
+        self.pending_len = remaining.len() - whole;
+        self.auth = ghash.into_bytes();
+        self.data_len = total;
+        Ok(())
+    }
+
+    /// Finish the message and return its authentication tag.
+    pub fn finish(self) -> [u8; 16] {
+        let _entry = Entry::new_secret();
+        let mut ghash = Ghash::from_bytes(&self.cipher.gh, self.auth);
+        ghash.add(&self.pending[..self.pending_len]);
+        let mut lengths = [0u8; 16];
+        lengths[..8].copy_from_slice(&(self.aad_len * 8).to_be_bytes());
+        lengths[8..].copy_from_slice(&(self.data_len * 8).to_be_bytes());
+        ghash.add(&lengths);
+        let mut tag = ghash.into_bytes();
+        for (value, mask) in tag.iter_mut().zip(self.mask) { *value ^= mask; }
+        tag
+    }
+}
+
+impl Drop for AesGcmEncryptor {
+    fn drop(&mut self) {
+        zeroise(&mut self.stream);
+        zeroise(&mut self.auth);
+        zeroise(&mut self.pending);
+        zeroise(&mut self.mask);
     }
 }
 
