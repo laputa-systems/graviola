@@ -4,6 +4,16 @@ from parse import parse_file
 
 FUNCTIONS = (
     (
+        "p521_jadd",
+        "p521_jadd",
+        [
+            ("inout", "res.as_mut_ptr() => _"),
+            ("inout", "p1.as_ptr() => _"),
+            ("inout", "p2.as_ptr() => _"),
+        ],
+        "fn p521_jadd(res: &mut [u64; 27], p1: &[u64; 27], p2: &[u64; 27])",
+    ),
+    (
         "bignum_mod_n521_9",
         "bignum_mod_n521",
         [
@@ -56,7 +66,11 @@ def emit(architecture, source_arch, output_arch, scalar_mul_end):
                 rust_decl=rust_decl,
                 hoist=("proc", scalar_mul_end, "ret")
                 if name == "p521_jscalarmul"
-                else None,
+                else (
+                    ("proc", "Lp521_jadd_local_sub_p521", "ret")
+                    if name == "p521_jadd" and output_arch == "aarch64"
+                    else None
+                ),
             )
             parse_file(source, driver)
 

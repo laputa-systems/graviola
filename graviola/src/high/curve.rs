@@ -5,8 +5,9 @@ use crate::Error;
 use crate::high::asn1;
 use crate::mid::p256;
 use crate::mid::p384;
-use crate::mid::util;
+use crate::mid::p521;
 use crate::mid::rng::RandomSource;
+use crate::mid::util;
 
 /// A generalisation of elliptic curves for use with ECDSA.
 pub trait Curve: private::Sealed {
@@ -136,7 +137,7 @@ mod private {
 
 // enough for P-521
 pub(crate) const MAX_SCALAR_LEN: usize = 66;
-pub(crate) const MAX_UNCOMPRESSED_PUBLIC_KEY_LEN: usize = 97;
+pub(crate) const MAX_UNCOMPRESSED_PUBLIC_KEY_LEN: usize = 133;
 
 /// This is the elliptic curve "P-256".
 ///
@@ -320,6 +321,121 @@ impl Scalar<P384> for p384::Scalar {
     }
 }
 
+/// This is the elliptic curve "P-521" (secp521r1).
+pub struct P521;
+
+impl Curve for P521 {
+    type PrivateKey = P521PrivateKey;
+    type PublicKey = P521PublicKey;
+    type Scalar = P521Scalar;
+
+    fn oid() -> asn1::ObjectId {
+        asn1::oid::secp521r1.clone()
+    }
+
+    fn generate_random_key(rng: &mut dyn RandomSource) -> Result<Self::PrivateKey, Error> {
+        let mut candidate = [0u8; p521::Scalar::BYTES];
+        for _ in 0..64 {
+            rng.fill(&mut candidate)?;
+            if let Ok(scalar) = p521::Scalar::from_candidate(&candidate) {
+                crate::low::zeroise(&mut candidate);
+                return Ok(P521PrivateKey(scalar));
+            }
+        }
+        crate::low::zeroise(&mut candidate);
+        Err(Error::RngFailed)
+    }
+}
+
+impl private::Sealed for P521 {}
+
+/// A P-521 ECDSA private key.
+pub struct P521PrivateKey(p521::Scalar);
+
+impl P521PrivateKey {
+    /// Return the corresponding public key as a 133-byte X9.62 uncompressed point.
+    pub fn public_key_uncompressed(&self) -> [u8; 133] {
+        p521::public_key_uncompressed(&self.0)
+    }
+}
+
+impl PrivateKey<P521> for P521PrivateKey {
+    fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        Ok(Self(p521::Scalar::from_bytes_checked(bytes)?))
+    }
+
+    fn encode<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        let out = out
+            .get_mut(..p521::Scalar::BYTES)
+            .ok_or(Error::OutOfRange)?;
+        out.copy_from_slice(&self.0.as_bytes());
+        Ok(out)
+    }
+
+    fn public_key_x_scalar(&self) -> P521Scalar {
+        P521Scalar(p521::public_key_x_scalar(&self.0))
+    }
+
+    fn public_key_encode_uncompressed<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        let out = out.get_mut(..133).ok_or(Error::OutOfRange)?;
+        out.copy_from_slice(&self.public_key_uncompressed());
+        Ok(out)
+    }
+
+    fn raw_ecdsa_sign(&self, k: &Self, e: &P521Scalar, r: &P521Scalar) -> P521Scalar {
+        P521Scalar(self.0.raw_ecdsa_sign(&k.0, &e.0, &r.0))
+    }
+}
+
+/// A validated P-521 ECDSA public key.
+pub struct P521PublicKey([u64; 27]);
+
+impl P521PublicKey {
+    /// Return this key as a 133-byte X9.62 uncompressed point.
+    pub fn as_bytes_uncompressed(&self) -> [u8; 133] {
+        p521::encode_public_point(&self.0)
+    }
+}
+
+impl PublicKey<P521> for P521PublicKey {
+    fn from_x962_uncompressed(bytes: &[u8]) -> Result<Self, Error> {
+        Ok(Self(p521::decode_public_point(bytes)?))
+    }
+
+    fn raw_ecdsa_verify(
+        &self,
+        r: &P521Scalar,
+        s: &P521Scalar,
+        e: &P521Scalar,
+    ) -> Result<(), Error> {
+        p521::raw_ecdsa_verify(&self.0, &r.0, &s.0, &e.0)
+    }
+}
+
+/// A P-521 ECDSA scalar.
+pub struct P521Scalar(p521::Scalar);
+
+impl Scalar<P521> for P521Scalar {
+    const LEN_BYTES: usize = p521::Scalar::BYTES;
+    const ORDER_BITS: usize = p521::Scalar::ORDER_BITS;
+
+    fn from_bytes_checked(bytes: &[u8]) -> Result<Self, Error> {
+        p521::Scalar::from_bytes_checked(bytes).map(Self)
+    }
+
+    fn from_bytes_reduced(bytes: &[u8]) -> Self {
+        P521Scalar(p521::Scalar::from_bytes_reduced(bytes).expect("bounded ECDSA digest"))
+    }
+
+    fn is_zero(&self) -> bool {
+        self.0.is_zero()
+    }
+
+    fn write_bytes(&self, target: &mut [u8]) {
+        target[..Self::LEN_BYTES].copy_from_slice(&self.0.as_bytes());
+    }
+}
+
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
@@ -339,6 +455,47 @@ mod tests {
         assert!(key.encode(&mut out).is_err());
         let mut out = [0; 96];
         assert!(key.public_key_encode_uncompressed(&mut out).is_err());
+
+        let key = <P521 as Curve>::PrivateKey::from_bytes(&[1]).unwrap();
+        let mut out = [0; 65];
+        assert!(key.public_key_encode_uncompressed(&mut out).is_err());
+    }
+
+    #[test]
+    fn p521_generic_signing_key_round_trip() {
+        use crate::high::ecdsa::{SigningKey, VerifyingKey};
+        use crate::high::hash::Sha512;
+
+        let signing_key = SigningKey::<P521>::from_pkcs8_der(include_bytes!(
+            "../mid/testdata/apk-p521.pkcs8.der"
+        ))
+        .unwrap();
+        let mut point = [0u8; 133];
+        assert_eq!(signing_key.private_key.public_key_uncompressed().len(), 133);
+        let spki = {
+            let mut buf = [0u8; 180];
+            let encoded = signing_key.to_spki_der(&mut buf).unwrap();
+            encoded.to_vec()
+        };
+        let encoded_point = signing_key
+            .private_key
+            .public_key_encode_uncompressed(&mut point)
+            .unwrap();
+        assert_eq!(encoded_point, signing_key.private_key.public_key_uncompressed());
+        let verifying_key = VerifyingKey::<P521>::from_spki_der(&spki).unwrap();
+        assert_eq!(verifying_key.public_key.as_bytes_uncompressed(), point);
+        let mut signature = [0u8; 140];
+        let signature = signing_key
+            .sign_asn1::<Sha512>(&[b"typed p521 api"], &mut signature)
+            .unwrap();
+        verifying_key
+            .verify_asn1::<Sha512>(&[b"typed p521 api"], signature)
+            .unwrap();
+        assert!(
+            verifying_key
+                .verify_asn1::<Sha512>(&[b"altered"], signature)
+                .is_err()
+        );
     }
 
     #[test]
