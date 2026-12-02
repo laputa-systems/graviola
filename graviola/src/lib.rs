@@ -185,6 +185,7 @@ pub mod signing {
 pub mod hashing {
     pub use super::high::hash::{Hash, HashContext, HashOutput, Sha256, Sha384, Sha512};
     pub use super::high::hmac;
+    pub use super::mid::sha1;
     pub use super::mid::sha2;
     full_platform! {
         pub use super::mid::sha3;

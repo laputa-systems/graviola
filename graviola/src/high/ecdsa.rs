@@ -5,7 +5,7 @@ use super::asn1::{self, Type};
 use super::curve::{
     Curve, MAX_SCALAR_LEN, MAX_UNCOMPRESSED_PUBLIC_KEY_LEN, PrivateKey, PublicKey, Scalar,
 };
-use super::hash::{Hash, HashContext};
+use super::hash::{Hash, HashContext, HashOutput};
 use super::hmac_drbg::HmacDrbg;
 use super::pkcs8;
 use crate::error::{Error, KeyFormatError};
@@ -208,6 +208,33 @@ impl<C: Curve> SigningKey<C> {
         Self::fixed_to_asn1(fixed_sig, asn1_signature)
     }
 
+    /// Signs a completed SHA-2 digest and writes a DER-encoded ECDSA signature.
+    /// The digest algorithm also selects the RFC 6979 HMAC function.
+    pub fn sign_asn1_digest<'a>(
+        &self,
+        digest: &HashOutput,
+        signature: &'a mut [u8],
+    ) -> Result<&'a [u8], Error> {
+        let _entry = Entry::new_secret();
+        let mut random = [0; 16];
+        SystemRandom.fill(&mut random)?;
+        let mut fixed = [0; MAX_SCALAR_LEN * 2];
+        use super::hash::{Sha256, Sha384, Sha512};
+
+        let fixed = match digest {
+            HashOutput::Sha256(hash) => {
+                self.sign_digest_with_random::<Sha256>(hash, &random, &mut fixed)
+            }
+            HashOutput::Sha384(hash) => {
+                self.sign_digest_with_random::<Sha384>(hash, &random, &mut fixed)
+            }
+            HashOutput::Sha512(hash) => {
+                self.sign_digest_with_random::<Sha512>(hash, &random, &mut fixed)
+            }
+        }?;
+        Self::fixed_to_asn1(fixed, signature)
+    }
+
     fn fixed_to_asn1<'a>(
         fixed_signature: &[u8],
         asn1_signature: &'a mut [u8],
@@ -242,20 +269,30 @@ impl<C: Curve> SigningKey<C> {
         random: &[u8],
         signature: &'a mut [u8],
     ) -> Result<&'a [u8], Error> {
-        let output = signature
-            .get_mut(..C::Scalar::LEN_BYTES * 2)
-            .ok_or(Error::WrongLength)?;
-
+        if signature.len() < C::Scalar::LEN_BYTES * 2 {
+            return Err(Error::WrongLength);
+        }
         let mut ctx = H::new();
         for m in message {
             ctx.update(m);
         }
-        let hash = ctx.finish();
+        self.sign_digest_with_random::<H>(ctx.finish().as_ref(), random, signature)
+    }
+
+    fn sign_digest_with_random<'a, H: Hash>(
+        &self,
+        hash: &[u8],
+        random: &[u8],
+        signature: &'a mut [u8],
+    ) -> Result<&'a [u8], Error> {
+        let output = signature
+            .get_mut(..C::Scalar::LEN_BYTES * 2)
+            .ok_or(Error::WrongLength)?;
 
         let mut encoded_private_key_buf = [0u8; MAX_SCALAR_LEN];
         let encoded_private_key = self.private_key.encode(&mut encoded_private_key_buf)?;
 
-        let e = hash_to_scalar::<C>(hash.as_ref())?;
+        let e = hash_to_scalar::<C>(hash)?;
         let mut e_bytes = [0u8; MAX_SCALAR_LEN];
         e.write_bytes(&mut e_bytes[..C::Scalar::LEN_BYTES]);
         let mut rng = HmacDrbg::<H>::new(
@@ -304,15 +341,7 @@ impl<C: Curve> VerifyingKey<C> {
     /// but not limited to -- `Error::BadSignature`).
     pub fn verify<H: Hash>(&self, message: &[&[u8]], signature: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
-        if signature.len() != C::Scalar::LEN_BYTES * 2 {
-            return Err(Error::WrongLength);
-        }
-
-        // 1. If r and s are not both integers in the interval [1, n − 1], output “invalid” and stop.
-        let r = C::Scalar::from_bytes_checked(&signature[..C::Scalar::LEN_BYTES])
-            .map_err(|_| Error::BadSignature)?;
-        let s = C::Scalar::from_bytes_checked(&signature[C::Scalar::LEN_BYTES..])
-            .map_err(|_| Error::BadSignature)?;
+        let (r, s) = Self::signature_scalars(signature)?;
 
         // 2. Use the hash function established during the setup procedure to compute the hash value:
         let mut ctx = H::new();
@@ -328,22 +357,65 @@ impl<C: Curve> VerifyingKey<C> {
         self.public_key.raw_ecdsa_verify(&r, &s, &e)
     }
 
+    fn signature_scalars(signature: &[u8]) -> Result<(C::Scalar, C::Scalar), Error> {
+        if signature.len() != C::Scalar::LEN_BYTES * 2 {
+            return Err(Error::WrongLength);
+        }
+
+        // 1. If r and s are not both integers in the interval [1, n − 1], output “invalid” and stop.
+        let r = C::Scalar::from_bytes_checked(&signature[..C::Scalar::LEN_BYTES])
+            .map_err(|_| Error::BadSignature)?;
+        let s = C::Scalar::from_bytes_checked(&signature[C::Scalar::LEN_BYTES..])
+            .map_err(|_| Error::BadSignature)?;
+        Ok((r, s))
+    }
+
+    /// Decodes a SubjectPublicKeyInfo containing an uncompressed point on curve `C`.
+    pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
+        let spki = asn1::pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
+        if spki.algorithm.algorithm != asn1::oid::id_ecPublicKey
+            || spki.algorithm.parameters != Some(asn1::Any::ObjectId(C::oid()))
+        {
+            return Err(KeyFormatError::MismatchedSpkiAlgorithm.into());
+        }
+        Self::from_x962_uncompressed(spki.subjectPublicKey.as_octets())
+    }
+
+    /// Verifies a DER-encoded ECDSA signature against a completed SHA-2 digest.
+    pub fn verify_asn1_digest(&self, digest: &HashOutput, signature: &[u8]) -> Result<(), Error> {
+        let _entry = Entry::new_public();
+        let mut fixed = [0; MAX_SCALAR_LEN * 2];
+        let fixed = Self::asn1_to_fixed(signature, &mut fixed)?;
+        let (r, s) = Self::signature_scalars(fixed)?;
+        let e = hash_to_scalar::<C>(digest.as_ref())?;
+        self.public_key.raw_ecdsa_verify(&r, &s, &e)
+    }
+
     /// Verify an ECDSA ASN.1-encoded signature.
     ///
     /// This does a straightforward conversion from ASN.1 to fixed length,
     /// and then calls [`Self::verify()`] -- see the documentation for more.
     pub fn verify_asn1<H: Hash>(&self, message: &[&[u8]], signature: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        let mut fixed = [0; MAX_SCALAR_LEN * 2];
+        let fixed = Self::asn1_to_fixed(signature, &mut fixed)?;
+        self.verify::<H>(message, fixed)
+    }
+
+    fn asn1_to_fixed<'a>(
+        signature: &[u8],
+        fixed: &'a mut [u8; MAX_SCALAR_LEN * 2],
+    ) -> Result<&'a [u8], Error> {
         let sig =
             asn1::pkix::EcdsaSigValue::from_bytes(signature).map_err(|_| Error::BadSignature)?;
         if sig.r.is_negative() || sig.s.is_negative() {
             return Err(Error::BadSignature);
         }
 
-        let fixed = &mut [0u8; MAX_SCALAR_LEN * 2][..C::Scalar::LEN_BYTES * 2];
+        let fixed = &mut fixed[..C::Scalar::LEN_BYTES * 2];
         write_fixed(&mut fixed[..C::Scalar::LEN_BYTES], sig.r.as_ref())?;
         write_fixed(&mut fixed[C::Scalar::LEN_BYTES..], sig.s.as_ref())?;
-        self.verify::<H>(message, fixed)
+        Ok(fixed)
     }
 }
 
