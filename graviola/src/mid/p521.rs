@@ -102,6 +102,7 @@ impl Scalar {
     }
 
     /// Decode a canonical fixed-width scalar.
+    #[cfg(test)]
     pub(crate) fn from_array_checked(bytes: &[u8; Self::BYTES]) -> Result<Self, Error> {
         let full = Self(util::big_endian_slice_any_size_to_u64x9(bytes).ok_or(Error::WrongLength)?);
         full.into_range_check()
@@ -114,6 +115,7 @@ impl Scalar {
     }
 
     /// Convert an ECDSA digest using RFC 6979's `bits2int` and `bits2octets` rules.
+    #[cfg(test)]
     pub(crate) fn from_hash(bytes: &[u8]) -> Result<Self, Error> {
         let mut truncated = [0u8; Self::BYTES];
         let bits = util::bits2int(bytes, Self::ORDER_BITS, &mut truncated);
@@ -377,6 +379,7 @@ fn inverse_affine_points(left: &[u64; 27], right: &[u64; 27]) -> bool {
 }
 
 /// Verify a DER-encoded ECDSA signature over a completed SHA-2 digest.
+#[cfg(test)]
 pub(crate) fn verify_asn1_digest(
     encoded_public_key: &[u8],
     digest: &crate::high::hash::HashOutput,
@@ -444,6 +447,7 @@ pub(crate) fn raw_ecdsa_verify(
 }
 
 /// Sign a SHA-2 digest with P-521 and an RFC 6979 nonce.
+#[cfg(test)]
 fn sign_rfc6979<H: crate::high::hash::Hash>(
     private_key: &Scalar,
     digest: &[u8],
@@ -492,6 +496,7 @@ fn sign_rfc6979<H: crate::high::hash::Hash>(
     Err(Error::RngFailed)
 }
 
+#[cfg(test)]
 pub(crate) fn sign_sha512_rfc6979(private_key: &Scalar, digest: &[u8]) -> Result<[u8; 132], Error> {
     sign_rfc6979::<crate::high::hash::Sha512>(private_key, digest)
 }

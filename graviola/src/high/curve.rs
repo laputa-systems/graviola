@@ -336,9 +336,13 @@ impl Curve for P521 {
     fn generate_random_key(rng: &mut dyn RandomSource) -> Result<Self::PrivateKey, Error> {
         let mut candidate = [0u8; p521::Scalar::BYTES];
         for _ in 0..64 {
-            rng.fill(&mut candidate)?;
-            if let Ok(scalar) = p521::Scalar::from_candidate(&candidate) {
+            if let Err(error) = rng.fill(&mut candidate) {
                 crate::low::zeroise(&mut candidate);
+                return Err(error);
+            }
+            let scalar = p521::Scalar::from_candidate(&candidate);
+            crate::low::zeroise(&mut candidate);
+            if let Ok(scalar) = scalar {
                 return Ok(P521PrivateKey(scalar));
             }
         }
@@ -350,6 +354,7 @@ impl Curve for P521 {
 impl private::Sealed for P521 {}
 
 /// A P-521 ECDSA private key.
+#[derive(Debug)]
 pub struct P521PrivateKey(p521::Scalar);
 
 impl P521PrivateKey {
@@ -368,7 +373,9 @@ impl PrivateKey<P521> for P521PrivateKey {
         let out = out
             .get_mut(..p521::Scalar::BYTES)
             .ok_or(Error::OutOfRange)?;
-        out.copy_from_slice(&self.0.as_bytes());
+        let mut encoded = self.0.as_bytes();
+        out.copy_from_slice(&encoded);
+        crate::low::zeroise(&mut encoded);
         Ok(out)
     }
 
@@ -388,6 +395,7 @@ impl PrivateKey<P521> for P521PrivateKey {
 }
 
 /// A validated P-521 ECDSA public key.
+#[derive(Clone, Debug)]
 pub struct P521PublicKey([u64; 27]);
 
 impl P521PublicKey {
@@ -413,6 +421,7 @@ impl PublicKey<P521> for P521PublicKey {
 }
 
 /// A P-521 ECDSA scalar.
+#[derive(Debug)]
 pub struct P521Scalar(p521::Scalar);
 
 impl Scalar<P521> for P521Scalar {
@@ -432,7 +441,9 @@ impl Scalar<P521> for P521Scalar {
     }
 
     fn write_bytes(&self, target: &mut [u8]) {
-        target[..Self::LEN_BYTES].copy_from_slice(&self.0.as_bytes());
+        let mut encoded = self.0.as_bytes();
+        target[..Self::LEN_BYTES].copy_from_slice(&encoded);
+        crate::low::zeroise(&mut encoded);
     }
 }
 
