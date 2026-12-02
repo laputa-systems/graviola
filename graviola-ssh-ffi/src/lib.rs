@@ -8,6 +8,12 @@ compile_error!("the Graviola SSH FFI requires panic=unwind");
 
 pub struct SshGcm(AesGcm);
 
+impl core::fmt::Debug for SshGcm {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SshGcm").finish_non_exhaustive()
+    }
+}
+
 /// # Safety
 /// `key` must point to `key_len` readable bytes when its length is 16 or 32.
 #[unsafe(no_mangle)]
@@ -38,12 +44,20 @@ pub unsafe extern "C" fn graviola_ssh_gcm_encrypt(
         {
             return 0;
         }
-        // SAFETY: the caller guarantees each allocation and disjoint writable buffers.
-        let (ctx, nonce, aad, data, tag) = unsafe {
-            (&*ctx, &*nonce.cast::<[u8; 12]>(),
-             if aad_len == 0 { &[][..] } else { slice::from_raw_parts(aad, aad_len) },
-             slice::from_raw_parts_mut(data, len), &mut *tag.cast::<[u8; 16]>())
+        // SAFETY: the caller guarantees a live context.
+        let ctx = unsafe { &*ctx };
+        // SAFETY: the caller guarantees 12 readable nonce bytes.
+        let nonce = unsafe { &*nonce.cast::<[u8; 12]>() };
+        let aad = if aad_len == 0 {
+            &[][..]
+        } else {
+            // SAFETY: the caller guarantees `aad_len` readable AAD bytes.
+            unsafe { slice::from_raw_parts(aad, aad_len) }
         };
+        // SAFETY: the caller guarantees `len` writable, disjoint bytes.
+        let data = unsafe { slice::from_raw_parts_mut(data, len) };
+        // SAFETY: the caller guarantees 16 writable, disjoint tag bytes.
+        let tag = unsafe { &mut *tag.cast::<[u8; 16]>() };
         ctx.0.encrypt(nonce, aad, data, tag);
         1
     })).unwrap_or(0)
@@ -65,12 +79,20 @@ pub unsafe extern "C" fn graviola_ssh_gcm_decrypt(
         {
             return 0;
         }
-        // SAFETY: the caller guarantees each allocation and disjoint writable data.
-        let (ctx, nonce, aad, data, tag) = unsafe {
-            (&*ctx, &*nonce.cast::<[u8; 12]>(),
-             if aad_len == 0 { &[][..] } else { slice::from_raw_parts(aad, aad_len) },
-             slice::from_raw_parts_mut(data, len), &*tag.cast::<[u8; 16]>())
+        // SAFETY: the caller guarantees a live context.
+        let ctx = unsafe { &*ctx };
+        // SAFETY: the caller guarantees 12 readable nonce bytes.
+        let nonce = unsafe { &*nonce.cast::<[u8; 12]>() };
+        let aad = if aad_len == 0 {
+            &[][..]
+        } else {
+            // SAFETY: the caller guarantees `aad_len` readable AAD bytes.
+            unsafe { slice::from_raw_parts(aad, aad_len) }
         };
+        // SAFETY: the caller guarantees `len` writable, disjoint bytes.
+        let data = unsafe { slice::from_raw_parts_mut(data, len) };
+        // SAFETY: the caller guarantees 16 readable tag bytes disjoint from data.
+        let tag = unsafe { &*tag.cast::<[u8; 16]>() };
         i32::from(ctx.0.decrypt(nonce, aad, data, tag).is_ok())
     })).unwrap_or(0)
 }
@@ -105,19 +127,39 @@ mod tests {
             let mut expected = plaintext;
             let mut expected_tag = [0; 16];
             AesGcm::new(&key[..key_len]).encrypt(&nonce, &aad[..aad_len], &mut expected, &mut expected_tag);
+            // SAFETY: the key is readable for the requested length.
+            let ctx = unsafe { graviola_ssh_gcm_new(key.as_ptr(), key_len) };
+            assert!(!ctx.is_null());
+            let mut data = plaintext;
+            let mut tag = [0; 16];
             // SAFETY: all buffers are live, correctly sized and disjoint.
-            unsafe {
-                let ctx = graviola_ssh_gcm_new(key.as_ptr(), key_len);
-                assert!(!ctx.is_null());
-                let mut data = plaintext;
-                let mut tag = [0; 16];
-                assert_eq!(graviola_ssh_gcm_encrypt(ctx, nonce.as_ptr(), aad.as_ptr(), aad_len, data.as_mut_ptr(), data.len(), tag.as_mut_ptr()), 1);
-                assert_eq!(data, expected);
-                assert_eq!(tag, expected_tag);
-                assert_eq!(graviola_ssh_gcm_decrypt(ctx, nonce.as_ptr(), aad.as_ptr(), aad_len, data.as_mut_ptr(), data.len(), tag.as_ptr()), 1);
-                assert_eq!(data, plaintext);
-                graviola_ssh_gcm_free(ctx);
-            }
+            assert_eq!(unsafe { graviola_ssh_gcm_encrypt(ctx, nonce.as_ptr(), aad.as_ptr(), aad_len, data.as_mut_ptr(), data.len(), tag.as_mut_ptr()) }, 1);
+            assert_eq!(data, expected);
+            assert_eq!(tag, expected_tag);
+            // SAFETY: all buffers are live, correctly sized and disjoint.
+            assert_eq!(unsafe { graviola_ssh_gcm_decrypt(ctx, nonce.as_ptr(), aad.as_ptr(), aad_len, data.as_mut_ptr(), data.len(), tag.as_ptr()) }, 1);
+            assert_eq!(data, plaintext);
+            // SAFETY: the context is live and no references remain.
+            unsafe { graviola_ssh_gcm_free(ctx) };
         }
     }
+
+    #[test]
+    fn empty_input_and_invalid_key_length() {
+        let key = [0u8; 16];
+        // SAFETY: invalid lengths are rejected before the key is read.
+        assert!(unsafe { graviola_ssh_gcm_new(core::ptr::null(), 0) }.is_null());
+        // SAFETY: the key is readable for its full length.
+        let ctx = unsafe { graviola_ssh_gcm_new(key.as_ptr(), key.len()) };
+        assert!(!ctx.is_null());
+        let nonce = [0; 12];
+        let mut data = [];
+        let mut tag = [0; 16];
+        // SAFETY: all nonempty buffers are valid and disjoint; AAD is empty.
+        assert_eq!(unsafe { graviola_ssh_gcm_encrypt(ctx, nonce.as_ptr(), core::ptr::null(), 0, data.as_mut_ptr(), 0, tag.as_mut_ptr()) }, 1);
+        assert_eq!(tag, [0x58, 0xe2, 0xfc, 0xce, 0xfa, 0x7e, 0x30, 0x61, 0x36, 0x7f, 0x1d, 0x57, 0xa4, 0xe7, 0x45, 0x5a]);
+        // SAFETY: the context is live and no references remain.
+        unsafe { graviola_ssh_gcm_free(ctx) };
+    }
+
 }
