@@ -3,7 +3,7 @@
 
 //! SHA2-family hash functions.
 //!
-//! This is SHA256, SHA384, and SHA512.
+//! SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224 and SHA-512/256.
 //! These are all described in [FIPS180](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf).
 
 use crate::low::Blockwise;
@@ -89,49 +89,112 @@ impl Sha256Context {
     pub const OUTPUT_SZ: usize = 32;
 }
 
-/// A context for incremental computation of SHA384.
-#[derive(Clone)]
-pub struct Sha384Context {
-    inner: Sha512Context,
-}
-
-impl Sha384Context {
-    /// Start a new SHA384 hash computation.
-    pub const fn new() -> Self {
-        Self {
-            inner: Sha512Context {
-                h: [
-                    0xcbbb9d5dc1059ed8,
-                    0x629a292a367cd507,
-                    0x9159015a3070dd17,
-                    0x152fecd8f70e5939,
-                    0x67332667ffc00b31,
-                    0x8eb44a8768581511,
-                    0xdb0c2e0d64f98fa7,
-                    0x47b5481dbefa4fa4,
-                ],
-                blockwise: Blockwise::new(),
-                nblocks: 0,
-            },
+macro_rules! truncated_sha2 {
+    ($name:ident, $algorithm:literal, $inner:ident, $size:literal, $iv:expr) => {
+        #[doc = concat!("A context for incremental computation of ", $algorithm, ".")]
+        #[derive(Clone)]
+        pub struct $name {
+            inner: $inner,
         }
-    }
 
-    /// Add `bytes` to the ongoing hash computation.
-    pub fn update(&mut self, bytes: &[u8]) {
-        self.inner.update(bytes)
-    }
+        impl $name {
+            #[doc = concat!("Start a new ", $algorithm, " hash computation.")]
+            pub const fn new() -> Self {
+                Self {
+                    inner: $inner {
+                        h: $iv,
+                        blockwise: Blockwise::new(),
+                        nblocks: 0,
+                    },
+                }
+            }
 
-    /// Complete the SHA384 computation, returning the hash output.
-    pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
-        let mut inner = self.inner.finish();
-        let output = inner[..Self::OUTPUT_SZ].try_into().unwrap();
-        crate::low::zeroise(&mut inner);
-        output
-    }
+            /// Add `bytes` to the ongoing hash computation.
+            pub fn update(&mut self, bytes: &[u8]) {
+                self.inner.update(bytes)
+            }
 
-    /// The output size of SHA384.
-    pub const OUTPUT_SZ: usize = 48;
+            /// Complete the computation, returning the hash output.
+            pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
+                let mut inner = self.inner.finish();
+                let output = inner[..Self::OUTPUT_SZ].try_into().unwrap();
+                crate::low::zeroise(&mut inner);
+                output
+            }
+
+            /// The size of the output digest in bytes.
+            pub const OUTPUT_SZ: usize = $size;
+        }
+    };
 }
+
+truncated_sha2!(
+    Sha224Context,
+    "SHA-224",
+    Sha256Context,
+    28,
+    [
+        0xc1059ed8,
+        0x367cd507,
+        0x3070dd17,
+        0xf70e5939,
+        0xffc00b31,
+        0x68581511,
+        0x64f98fa7,
+        0xbefa4fa4,
+    ]
+);
+
+truncated_sha2!(
+    Sha384Context,
+    "SHA-384",
+    Sha512Context,
+    48,
+    [
+        0xcbbb9d5dc1059ed8,
+        0x629a292a367cd507,
+        0x9159015a3070dd17,
+        0x152fecd8f70e5939,
+        0x67332667ffc00b31,
+        0x8eb44a8768581511,
+        0xdb0c2e0d64f98fa7,
+        0x47b5481dbefa4fa4,
+    ]
+);
+
+truncated_sha2!(
+    Sha512_224Context,
+    "SHA-512/224",
+    Sha512Context,
+    28,
+    [
+        0x8c3d37c819544da2,
+        0x73e1996689dcd4d6,
+        0x1dfab7ae32ff9c82,
+        0x679dd514582f9fcf,
+        0x0f6d2b697bd44da8,
+        0x77e36f7304c48942,
+        0x3f9d85a86a1d36c8,
+        0x1112e6ad91d692a1,
+    ]
+);
+
+truncated_sha2!(
+    Sha512_256Context,
+    "SHA-512/256",
+    Sha512Context,
+    32,
+    [
+        0x22312194fc2bf72c,
+        0x9f555fa3c84c64c2,
+        0x2393b86b6f53b151,
+        0x963877195940eabd,
+        0x96283ee2a88effe3,
+        0xbe5e1e2553863992,
+        0x2b0199fc2c85b8aa,
+        0x0eb72ddc81c52ca2,
+    ]
+);
 
 /// A context for incremental computation of SHA512.
 #[derive(Clone)]
