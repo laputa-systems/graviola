@@ -18,7 +18,7 @@ use crate::mid::{rsa_priv, rsa_pub};
 /// Keys supported by this library have public moduli between
 /// 2048- and 8192-bits.
 #[derive(Debug)]
-pub struct VerifyingKey(rsa_pub::RsaPublicKey);
+pub struct VerifyingKey(pub(super) rsa_pub::RsaPublicKey);
 
 impl VerifyingKey {
     /// Decodes an RSA public verification key from PKCS#1 DER format.
@@ -251,7 +251,7 @@ impl VerifyingKey {
 ///
 /// You can decode an existing key using [`SigningKey::from_pkcs1_der()`]
 /// or [`SigningKey::from_pkcs8_der()`], depending on the format you have it in.
-pub struct SigningKey(rsa_priv::RsaPrivateKey);
+pub struct SigningKey(pub(super) rsa_priv::RsaPrivateKey);
 
 impl SigningKey {
     /// Generates a new RSA signing key.

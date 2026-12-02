@@ -1,0 +1,38 @@
+use graviola::Error;
+use graviola::public_key_encryption::rsa::{OaepDigest, OaepParameters, OaepPrivateKey};
+
+// Valid vector tcId 9 from Wycheproof d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9.
+#[test]
+fn wycheproof_sha256_mgf1_sha1_label() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let ciphertext = include_bytes!("fixtures/wycheproof-oaep-sha256-sha1-9.ct");
+    let label: Vec<u8> = (0..20).collect();
+    let params = OaepParameters { digest: OaepDigest::Sha256, mgf1_digest: OaepDigest::Sha1 };
+    let mut output = [0u8; 256];
+    assert_eq!(key.decrypt(ciphertext, &label, params, &mut output).unwrap(), b"123400");
+}
+
+#[test]
+fn stock_node_ciphertexts_and_roundtrips() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let vectors: &[(OaepDigest, &[u8])] = &[
+        (OaepDigest::Sha1, include_bytes!("fixtures/stock-node-sha1.ct")),
+        (OaepDigest::Sha256, include_bytes!("fixtures/stock-node-sha256.ct")),
+        (OaepDigest::Sha384, include_bytes!("fixtures/stock-node-sha384.ct")),
+        (OaepDigest::Sha512, include_bytes!("fixtures/stock-node-sha512.ct")),
+        (OaepDigest::Sha3_256, include_bytes!("fixtures/stock-node-sha3-256.ct")),
+        (OaepDigest::Sha3_512, include_bytes!("fixtures/stock-node-sha3-512.ct")),
+    ];
+    for &(digest, ciphertext) in vectors {
+        let params = OaepParameters { digest, mgf1_digest: digest };
+        let mut out = [0; 256];
+        assert_eq!(key.decrypt(ciphertext, b"node label", params, &mut out).unwrap(), b"stock Node interoperability");
+        let mut encrypted = [0; 256];
+        let ciphertext = key.public_key().encrypt(b"producer roundtrip", b"node label", params, &mut encrypted).unwrap();
+        assert_eq!(key.decrypt(ciphertext, b"node label", params, &mut out).unwrap(), b"producer roundtrip");
+        out.fill(0xa5);
+        assert_eq!(key.decrypt(ciphertext, b"wrong label", params, &mut out), Err(Error::DecryptFailed));
+        assert_eq!(key.decrypt(&ciphertext[1..], b"node label", params, &mut out), Err(Error::DecryptFailed));
+        assert_eq!(out, [0xa5; 256]);
+    }
+}

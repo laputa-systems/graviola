@@ -164,6 +164,14 @@ pub mod signing {
     }
 }
 
+/// Public-key encryption.
+pub mod public_key_encryption {
+    /// RSAES-OAEP encryption and decryption.
+    pub mod rsa {
+        pub use crate::high::oaep::{OaepDigest, OaepParameters, OaepPrivateKey, OaepPublicKey};
+    }
+}
+
 /// Cryptographic hash functions.
 pub mod hashing {
     pub use super::high::hash::{Hash, HashContext, HashOutput, Sha256, Sha384, Sha512};

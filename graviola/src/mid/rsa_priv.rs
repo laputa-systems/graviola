@@ -135,6 +135,43 @@ impl RsaPrivateKey {
         })
     }
 
+    pub(crate) fn blinded_private_op(&self, c: &RsaPosIntModN) -> Result<SecretRsaPosIntD, Error> {
+        if !c.less_than(&self.public.n) { return Err(Error::DecryptFailed); }
+        let mut random = [0u8; MAX_PUBLIC_MODULUS_BYTES];
+        let k = self.modulus_len_bytes();
+        let r = loop {
+            if super::rng::SystemRandom.fill(&mut random[..k]).is_err() {
+                low::zeroise(&mut random);
+                return Err(Error::DecryptFailed);
+            }
+            let candidate: SecretRsaPosIntD = low::PosInt::from_bytes_at_width(&random[..k], &self.public.n)?.into();
+            if low::ct::into_public(candidate.less_than(&self.public.n))
+                && low::ct::into_public(candidate.is_coprime(&self.public.n)) { break candidate; }
+        };
+        low::zeroise(&mut random);
+        let inverse: SecretRsaPosIntD = r.mod_inverse(&self.public.n).into();
+        let factor: SecretRsaPosIntD = self.public.public_op_reduced((*r).clone()).into();
+        let blinded: SecretRsaPosIntD = self.public.multiply_reduced(c.clone(), &factor).into();
+        let result = self.private_op_secret(&blinded)?;
+        let message: SecretRsaPosIntD = self.public.multiply_reduced((*result).clone(), &inverse).into();
+        let checked = low::ct::into_public(self.public.public_op_reduced((*message).clone()));
+        if checked.equals(c) { Ok(message) } else { Err(Error::DecryptFailed) }
+    }
+
+    pub(crate) fn private_op_secret(&self, c: &RsaPosIntModN) -> Result<SecretRsaPosIntD, Error> {
+        if !low::ct::into_public(c.less_than(&self.public.n)) { return Err(Error::DecryptFailed); }
+        let cmp: SecretRsaPosIntModP = c.reduce(&self.p, &self.p_montifier).into();
+        let m1: SecretRsaPosIntModP = cmp.mod_exp(&self.dp, &self.p, &self.p_montifier, self.p0).into();
+        let cmq: SecretRsaPosIntModP = c.reduce(&self.q, &self.q_montifier).into();
+        let m2: SecretRsaPosIntModP = cmq.mod_exp(&self.dq, &self.q, &self.q_montifier, self.q0).into();
+        let h: SecretRsaPosIntModP = m1.sub_mod(&m2, &self.p).mont_mul(&self.iqmp_mont, &self.p, self.p0).into();
+        let product: SecretRsaPosIntD = low::PosInt::mul(&self.q, &h).into();
+        let wide: SecretRsaPosIntD = m2.widen().into();
+        let m: SecretRsaPosIntD = wide.add_at_width(&product, &self.public.n).into();
+        let checked = low::ct::into_public(self.public.public_op_reduced((*m).clone()));
+        if low::ct::into_public(checked.equals(c)) { Ok(m) } else { Err(Error::DecryptFailed) }
+    }
+
     /// returns c ^ d mod n
     ///
     /// (albeit via CRT)
@@ -234,7 +271,7 @@ const MIN_PRIVATE_MODULUS_BITS: usize = 1024;
 const MIN_PRIVATE_MODULUS_BYTES: usize = MIN_PRIVATE_MODULUS_BITS / 8;
 
 type SecretRsaPosIntModP = low::SecretPosInt<MAX_PRIVATE_MODULUS_WORDS>;
-type SecretRsaPosIntD = low::SecretPosInt<{ MAX_PRIVATE_MODULUS_WORDS * 2 }>;
+pub(crate) type SecretRsaPosIntD = low::SecretPosInt<{ MAX_PRIVATE_MODULUS_WORDS * 2 }>;
 type RsaPosIntModP = low::PosInt<MAX_PRIVATE_MODULUS_WORDS>;
 type RsaPosIntD = low::PosInt<{ MAX_PRIVATE_MODULUS_WORDS * 2 }>;
 type RsaPosIntModN = low::PosInt<{ MAX_PRIVATE_MODULUS_WORDS * 2 }>;

@@ -48,10 +48,19 @@ impl RsaPublicKey {
     }
 
     /// m = c ** e mod n
-    pub(crate) fn public_op(&self, mut c: RsaPosInt) -> Result<RsaPosInt, Error> {
+    pub(crate) fn public_op(&self, c: RsaPosInt) -> Result<RsaPosInt, Error> {
         if !c.less_than(&self.n) {
             return Err(Error::OutOfRange);
         }
+        Ok(self.public_op_reduced(c))
+    }
+
+    pub(crate) fn multiply_reduced(&self, mut a: RsaPosInt, b: &RsaPosInt) -> RsaPosInt {
+        a.expand(&self.n);
+        a.to_montgomery(&self.montifier, &self.n).mont_mul(b, &self.n, self.n0)
+    }
+
+    pub(crate) fn public_op_reduced(&self, mut c: RsaPosInt) -> RsaPosInt {
         c.expand(&self.n);
 
         // bring c into montgomery domain, c_mont = c * M^2 * M^-1 mod n
@@ -79,7 +88,7 @@ impl RsaPublicKey {
         }
 
         // drop accumulator out of montgomery domain
-        Ok(accum.from_montgomery(&self.n))
+        accum.from_montgomery(&self.n)
     }
 }
 

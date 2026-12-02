@@ -94,6 +94,16 @@ impl<const N: usize> PosInt<N> {
         Ok(r)
     }
 
+    pub(crate) fn from_bytes_at_width(bytes: &[u8], width: &Self) -> Result<Self, Error> {
+        if bytes.len() > width.used * 8 { return Err(Error::OutOfRange); }
+        let mut result = Self::zero();
+        result.used = width.used;
+        for (index, byte) in bytes.iter().rev().enumerate() {
+            result.words[index / 8] |= u64::from(*byte) << ((index % 8) * 8);
+        }
+        Ok(result)
+    }
+
     pub(crate) fn to_bytes<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let required_bytes = self.used * 8;
         let out = out.get_mut(..required_bytes).ok_or(Error::OutOfRange)?;
@@ -165,7 +175,9 @@ impl<const N: usize> PosInt<N> {
     /// Return true if `gcd(self, other)` is one
     pub(crate) fn is_coprime(&self, other: &Self) -> bool {
         let mut tmp = vec![0u64; N + N];
-        low::bignum_coprime(self.as_words(), other.as_words(), &mut tmp)
+        let result = low::bignum_coprime(self.as_words(), other.as_words(), &mut tmp);
+        low::zeroise(&mut tmp);
+        result
     }
 
     /// Returns the multiplicative inverse of `self` mod `m`.
@@ -699,6 +711,7 @@ impl<const N: usize> PosInt<N> {
             n.as_words(),
             &mut temp,
         );
+        low::zeroise(&mut temp);
         r
     }
 
@@ -758,6 +771,13 @@ impl<const N: usize> PosInt<N> {
         low::bignum_add(&mut r.words, self.as_words(), b.as_words());
         r.used = low::bignum_digitsize(&r.words);
         r
+    }
+
+    pub(crate) fn add_at_width(&self, b: &Self, width: &Self) -> Self {
+        let mut result = Self::zero();
+        result.used = width.used;
+        low::bignum_add(result.as_mut_words(), self.as_words(), b.as_words());
+        result
     }
 
     /// Computes (`self` + `b`) >> 1
