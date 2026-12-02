@@ -708,7 +708,18 @@ fn test_ed25519_verify() {
     for group in tests.groups {
         summary.group(&group);
 
-        let key = eddsa::Ed25519VerifyingKey::from_spki_der(&group.public_key_der).unwrap();
+        let key = eddsa::Ed25519VerifyingKey::from_spki_der(&group.public_key_der);
+        if group.tests.iter().all(|test| {
+            test.has_flag("SmallOrderPublicKey") || test.has_flag("MixedOrderPublicKey")
+        }) {
+            assert!(matches!(key, Err(Error::NotOnCurve)));
+            for test in &group.tests {
+                summary.start(test);
+                assert_ne!(test.result, ExpectedResult::Valid);
+            }
+            continue;
+        }
+        let key = key.unwrap();
         println!("key is {key:?}");
 
         for test in group.tests {

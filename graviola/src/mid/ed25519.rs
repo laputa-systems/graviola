@@ -13,6 +13,11 @@ const ORDER: [u64; 4] = [
     0x0000000000000000,
     0x1000000000000000,
 ];
+const IDENTITY_ENCODING: [u8; 32] = {
+    let mut encoding = [0u8; 32];
+    encoding[0] = 1;
+    encoding
+};
 
 pub(crate) struct SigningKey {
     seed: [u8; 32],
@@ -118,10 +123,11 @@ impl VerifyingKey {
             return Err(Error::WrongLength);
         };
 
-        EdwardsPoint::decompress_from(bytes).map(|point| Self {
-            bytes: *bytes,
-            point,
-        })
+        let point = EdwardsPoint::decompress_from(bytes)?;
+        if !point.is_nonidentity_prime_order() {
+            return Err(Error::NotOnCurve);
+        }
+        Ok(Self { bytes: *bytes, point })
     }
 
     /// `PureEd25519` signature verification
@@ -147,7 +153,7 @@ impl VerifyingKey {
         // Compute `R := [S]B - [k]A`.
         let r = EdwardsPoint::scalarmuldouble(&k, &self.point.negate(), &s).compress();
 
-        if r_sig == r.0 {
+        if r.matches_signature_point(r_sig) {
             Ok(())
         } else {
             Err(Error::BadSignature)
@@ -166,11 +172,26 @@ impl VerifyingKey {
 /// The high bit of the 32nd byte gives the sign of x.
 struct CompressedEdwardsY([u8; 32]);
 
+impl CompressedEdwardsY {
+    fn matches_signature_point(&self, encoded: &[u8]) -> bool {
+        self.0 != IDENTITY_ENCODING && self.0 == encoded
+    }
+}
+
 /// Represents a point (x, y) on the edwards25519 curve.
 #[derive(Clone, Debug)]
 pub(crate) struct EdwardsPoint([u64; 8]);
 
 impl EdwardsPoint {
+    fn is_nonidentity_prime_order(&self) -> bool {
+        if self.compress().0 == IDENTITY_ENCODING {
+            return false;
+        }
+        let mut result = Self([0u64; 8]);
+        low::edwards25519_scalarmuldouble(&mut result.0, &ORDER, &self.0, &[0u64; 4]);
+        result.compress().0 == IDENTITY_ENCODING
+    }
+
     /// The base-point `B` of the edwards25519 curve.
     #[cfg(test)]
     const BASE_POINT: Self = Self([
@@ -355,6 +376,25 @@ mod test {
         0xffffffffffffffff,
         0x7fffffffffffffff,
     ];
+
+    #[test]
+    fn signature_points_require_nonidentity_prime_order() {
+        let valid = EdwardsPoint::BASE_POINT.compress().0;
+        let mixed: [u8; 32] = hex::decode(
+            "15deb30729eb3e465c88f11b57d0c8d36eb0f670c3b22d2f80ea6049eeb2c23b",
+        ).unwrap().try_into().unwrap();
+        let small: [u8; 32] = hex::decode(
+            "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+        ).unwrap().try_into().unwrap();
+        assert!(EdwardsPoint::decompress_from(&valid).unwrap().is_nonidentity_prime_order());
+        assert!(!EdwardsPoint::decompress_from(&mixed).unwrap().is_nonidentity_prime_order());
+        assert!(!EdwardsPoint::decompress_from(&small).unwrap().is_nonidentity_prime_order());
+        assert!(!EdwardsPoint::IDENTITY.is_nonidentity_prime_order());
+        assert!(EdwardsPoint::decompress_from(&[0xff; 32]).is_err());
+        assert!(!CompressedEdwardsY(IDENTITY_ENCODING).matches_signature_point(&IDENTITY_ENCODING));
+        assert!(CompressedEdwardsY(valid).matches_signature_point(&valid));
+        assert!(!CompressedEdwardsY(valid).matches_signature_point(&small));
+    }
 
     #[test]
     fn test_rfc8032_test_vectors() {
