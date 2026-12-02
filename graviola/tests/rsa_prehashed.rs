@@ -130,3 +130,30 @@ fn published_valid_and_invalid_signatures_for_supported_digests() {
         }
     }
 }
+
+#[test]
+fn pkcs1_type1_recovers_published_signature_and_roundtrips() {
+    let published = graviola::public_key_encryption::rsa::OaepPublicKey::from_spki_der(
+        include_bytes!("fixtures/wycheproof-pkcs1-sha256-public.der")).unwrap();
+    let mut recovered = [0u8; 256];
+    let mut expected_published = hex::decode("3031300d060960864801650304020105000420").unwrap();
+    expected_published.extend_from_slice(Sha256::hash(b"").as_ref());
+    assert_eq!(published.verifying_key().recover_pkcs1_message(
+        include_bytes!("fixtures/wycheproof-pkcs1-sha256-1.sig"), &mut recovered).unwrap(), expected_published);
+    let private = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let public = private.public_key();
+    let hash = Sha256::hash(b"abc");
+    let mut expected = hex::decode("3031300d060960864801650304020105000420").unwrap();
+    expected.extend_from_slice(hash.as_ref());
+    let mut signature = [0u8; 256];
+    let signed = private.signing_key().sign_pkcs1_message(&expected, &mut signature).unwrap();
+    let mut output = [0u8; 256];
+    assert_eq!(public.verifying_key().recover_pkcs1_message(signed, &mut output).unwrap(), expected);
+    public.verifying_key().verify_pkcs1_prehashed(SignatureDigest::Sha256, hash.as_ref(), signed).unwrap();
+    let mut invalid = signature;
+    invalid[0] ^= 1;
+    output.fill(0xa5);
+    assert!(public.verifying_key().recover_pkcs1_message(&invalid, &mut output).is_err());
+    assert_eq!(output, [0xa5; 256]);
+    assert!(private.signing_key().sign_pkcs1_message(&[0; 246], &mut signature).is_err());
+}
