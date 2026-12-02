@@ -9,6 +9,7 @@ use sha1::Digest;
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 
 /// Hashes supported by RSAES-OAEP and MGF1.
+#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OaepDigest {
     /// SHA-1, retained for interoperability with existing OAEP ciphertexts.
@@ -96,6 +97,12 @@ fn mgf1_xor(hash: OaepDigest, seed: &[u8], out: &mut [u8]) {
 /// An RSA public key for OAEP encryption.
 pub struct OaepPublicKey(VerifyingKey);
 
+impl core::fmt::Debug for OaepPublicKey {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("OaepPublicKey").finish_non_exhaustive()
+    }
+}
+
 impl OaepPublicKey {
     /// Parse a PKCS#1 DER public key.
     pub fn from_pkcs1_der(der: &[u8]) -> Result<Self, Error> {
@@ -108,6 +115,7 @@ impl OaepPublicKey {
     /// Encrypt one message with a fresh random OAEP seed into `out`.
     ///
     /// Returns `WrongLength` if the message or output buffer does not fit.
+    /// Returns `RngFailed` if the system random source fails.
     pub fn encrypt<'a>(&self, message: &[u8], label: &[u8], params: OaepParameters,
                        out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
@@ -141,6 +149,12 @@ impl OaepPublicKey {
 
 /// An RSA private key for OAEP decryption.
 pub struct OaepPrivateKey(SigningKey);
+
+impl core::fmt::Debug for OaepPrivateKey {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("OaepPrivateKey").finish_non_exhaustive()
+    }
+}
 
 impl OaepPrivateKey {
     /// Parse a PKCS#1 DER private key.

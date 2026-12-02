@@ -544,7 +544,7 @@ impl<const N: usize> PosInt<N> {
     /// Bring `self` out of montgomery domain, self * M^-1 mod n.
     #[must_use]
     #[allow(clippy::wrong_self_convention)]
-    pub(crate) fn from_montgomery(self, n: &Self) -> Self {
+    pub(crate) fn from_montgomery(&self, n: &Self) -> Self {
         let mut demont = Self::zero();
         demont.used = n.used;
         low::bignum_demont(demont.as_mut_words(), self.as_words(), n.as_words());

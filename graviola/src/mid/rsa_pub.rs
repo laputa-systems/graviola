@@ -52,22 +52,25 @@ impl RsaPublicKey {
         if !c.less_than(&self.n) {
             return Err(Error::OutOfRange);
         }
-        Ok(self.public_op_reduced(c))
+        Ok(low::ct::into_public(self.public_op_reduced(c)))
     }
 
     pub(crate) fn multiply_reduced(&self, mut a: RsaPosInt, b: &RsaPosInt) -> RsaPosInt {
         a.expand(&self.n);
-        a.to_montgomery(&self.montifier, &self.n).mont_mul(b, &self.n, self.n0)
+        let a: SecretRsaPosInt = a.into();
+        let mont: SecretRsaPosInt = a.to_montgomery(&self.montifier, &self.n).into();
+        mont.mont_mul(b, &self.n, self.n0)
     }
 
     pub(crate) fn public_op_reduced(&self, mut c: RsaPosInt) -> RsaPosInt {
         c.expand(&self.n);
+        let c: SecretRsaPosInt = c.into();
 
         // bring c into montgomery domain, c_mont = c * M^2 * M^-1 mod n
-        let c_mont = c.to_montgomery(&self.montifier, &self.n);
+        let c_mont: SecretRsaPosInt = c.to_montgomery(&self.montifier, &self.n).into();
 
         // accumulator is 1 * 1 in montgomery domain, ie, just M
-        let mut accum = self.one.clone();
+        let mut accum: SecretRsaPosInt = self.one.clone().into();
 
         let mut first = true;
         for bit in (0..self.e.ilog2() + 1).rev() {
@@ -76,12 +79,12 @@ impl RsaPublicKey {
                 first = false;
                 accum
             } else {
-                accum.mont_sqr(&self.n, self.n0)
+                accum.mont_sqr(&self.n, self.n0).into()
             };
 
             let mask = 1 << bit;
             if self.e & mask == mask {
-                accum = tmp.mont_mul(&c_mont, &self.n, self.n0);
+                accum = tmp.mont_mul(&c_mont, &self.n, self.n0).into();
             } else {
                 accum = tmp;
             }
@@ -100,6 +103,7 @@ const MIN_PUBLIC_MODULUS_BITS: usize = 2048;
 const MIN_PUBLIC_MODULUS_BYTES: usize = MIN_PUBLIC_MODULUS_BITS / 8;
 
 type RsaPosInt = low::PosInt<MAX_PUBLIC_MODULUS_WORDS>;
+type SecretRsaPosInt = low::SecretPosInt<MAX_PUBLIC_MODULUS_WORDS>;
 
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
