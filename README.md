@@ -116,6 +116,10 @@ We are grateful to:
 - [x] AES-GCM
 - [x] chacha20-poly1305 and xchacha20-poly1305
 
+### Other symmetric ciphers
+
+- [x] AES-256-CTR (unauthenticated)
+
 ## Assorted technical details
 
 ### RSA

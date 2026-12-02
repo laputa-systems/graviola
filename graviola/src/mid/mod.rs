@@ -7,6 +7,7 @@ pub mod sha1;
 pub mod sha2;
 
 full_platform! {
+    pub(super) mod aes_ctr;
     pub(super) mod aes_gcm;
     pub(super) mod chacha20poly1305;
     pub(super) mod ed25519;
