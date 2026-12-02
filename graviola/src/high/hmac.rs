@@ -6,16 +6,16 @@
 //! HMAC is standardized in [FIPS 198](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.198-1.pdf).
 
 use super::hash::{Hash, HashContext, HashOutput};
+use crate::Error;
 use crate::mid::sha1::Sha1Context;
 use crate::mid::sha2::{
     Sha224Context, Sha256Context, Sha512_224Context, Sha512_256Context, Sha512Context,
 };
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 use crate::mid::sha3::{
-    Sha3_224Context, Sha3_256Context, Sha3_384Context, Sha3_512Context, SHA3_224_R_BYTES,
-    SHA3_256_R_BYTES, SHA3_384_R_BYTES, SHA3_512_R_BYTES,
+    SHA3_224_R_BYTES, SHA3_256_R_BYTES, SHA3_384_R_BYTES, SHA3_512_R_BYTES, Sha3_224Context,
+    Sha3_256Context, Sha3_384Context, Sha3_512Context,
 };
-use crate::Error;
 
 /// An in-progress HMAC computation, using hash function `H`.
 #[derive(Clone)]
@@ -27,16 +27,11 @@ pub struct Hmac<H: Hash> {
 impl<H: Hash> Hmac<H> {
     /// Create a new [`Hmac<H>`] using the given key material.
     pub fn new(key: impl AsRef<[u8]>) -> Self {
-        let (inner, outer) = keyed_contexts(
-            key.as_ref(),
-            &mut H::zeroed_block(),
-            H::hash,
-            |pad| {
-                let mut context = H::new();
-                context.update(pad);
-                context
-            },
-        );
+        let (inner, outer) = keyed_contexts(key.as_ref(), &mut H::zeroed_block(), H::hash, |pad| {
+            let mut context = H::new();
+            context.update(pad);
+            context
+        });
         Self { inner, outer }
     }
 
@@ -139,16 +134,35 @@ macro_rules! fixed_hmac {
                 let mut tag = self.finish();
                 let equal = crate::low::ct_equal(&tag, expected_tag);
                 crate::low::zeroise(&mut tag);
-                if equal { Ok(()) } else { Err(Error::BadSignature) }
+                if equal {
+                    Ok(())
+                } else {
+                    Err(Error::BadSignature)
+                }
             }
         }
     };
 }
 
 fixed_hmac!(HmacSha1, "legacy SHA-1", Sha1Context, Sha1Context::BLOCK_SZ);
-fixed_hmac!(HmacSha224, "SHA-224", Sha224Context, Sha256Context::BLOCK_SZ);
-fixed_hmac!(HmacSha512_224, "SHA-512/224", Sha512_224Context, Sha512Context::BLOCK_SZ);
-fixed_hmac!(HmacSha512_256, "SHA-512/256", Sha512_256Context, Sha512Context::BLOCK_SZ);
+fixed_hmac!(
+    HmacSha224,
+    "SHA-224",
+    Sha224Context,
+    Sha256Context::BLOCK_SZ
+);
+fixed_hmac!(
+    HmacSha512_224,
+    "SHA-512/224",
+    Sha512_224Context,
+    Sha512Context::BLOCK_SZ
+);
+fixed_hmac!(
+    HmacSha512_256,
+    "SHA-512/256",
+    Sha512_256Context,
+    Sha512Context::BLOCK_SZ
+);
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fixed_hmac!(HmacSha3_224, "SHA3-224", Sha3_224Context, SHA3_224_R_BYTES);
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
@@ -200,7 +214,10 @@ mod tests {
 
                 let mut wrong = <$ty>::new([0x0b; 20]);
                 wrong.update(b"Hi There");
-                assert_eq!(wrong.verify(&tag[..tag.len() - 1]), Err(Error::BadSignature));
+                assert_eq!(
+                    wrong.verify(&tag[..tag.len() - 1]),
+                    Err(Error::BadSignature)
+                );
 
                 let key: Vec<u8> = (0..$block + 1).map(|i| i as u8).collect();
                 let message: Vec<u8> = (0..$block + 3).map(|i| (i * 7) as u8).collect();
