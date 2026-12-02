@@ -73,3 +73,18 @@ fn wycheproof_invalid_padding_is_uniform_and_does_not_write_plaintext() {
         assert_eq!(out, [0xa5; 256]);
     }
 }
+
+// Valid SHA-256 tcId 1 vectors from Wycheproof d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9.
+#[test]
+fn wycheproof_larger_rsa_keys() {
+    let vectors: &[(&[u8], &[u8])] = &[
+        (include_bytes!("fixtures/wycheproof-3072-sha256.pk8"), include_bytes!("fixtures/wycheproof-3072-sha256-1.ct")),
+        (include_bytes!("fixtures/wycheproof-4096-sha256.pk8"), include_bytes!("fixtures/wycheproof-4096-sha256-1.ct")),
+    ];
+    let params = OaepParameters { digest: OaepDigest::Sha256, mgf1_digest: OaepDigest::Sha256 };
+    for &(der, ciphertext) in vectors {
+        let key = OaepPrivateKey::from_pkcs8_der(der).unwrap();
+        let mut out = [0; 512];
+        assert_eq!(key.decrypt(ciphertext, b"", params, &mut out).unwrap(), b"");
+    }
+}
