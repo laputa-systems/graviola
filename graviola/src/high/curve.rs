@@ -322,6 +322,7 @@ impl Scalar<P384> for p384::Scalar {
 }
 
 /// This is the elliptic curve "P-521" (secp521r1).
+#[derive(Clone, Copy, Debug)]
 pub struct P521;
 
 impl Curve for P521 {
