@@ -36,3 +36,20 @@ fn stock_node_ciphertexts_and_roundtrips() {
         assert_eq!(out, [0xa5; 256]);
     }
 }
+
+// Valid empty-message vectors tcId 1 from Wycheproof d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9.
+#[test]
+fn wycheproof_sha1_and_sha2_empty_messages() {
+    let vectors: &[(OaepDigest, &[u8], &[u8])] = &[
+        (OaepDigest::Sha1, include_bytes!("fixtures/wycheproof-sha1_mgf1sha1.pk8"), include_bytes!("fixtures/wycheproof-sha1_mgf1sha1-1.ct")),
+        (OaepDigest::Sha256, include_bytes!("fixtures/wycheproof-sha256_mgf1sha256.pk8"), include_bytes!("fixtures/wycheproof-sha256_mgf1sha256-1.ct")),
+        (OaepDigest::Sha384, include_bytes!("fixtures/wycheproof-sha384_mgf1sha384.pk8"), include_bytes!("fixtures/wycheproof-sha384_mgf1sha384-1.ct")),
+        (OaepDigest::Sha512, include_bytes!("fixtures/wycheproof-sha512_mgf1sha512.pk8"), include_bytes!("fixtures/wycheproof-sha512_mgf1sha512-1.ct")),
+    ];
+    for &(digest, der, ciphertext) in vectors {
+        let key = OaepPrivateKey::from_pkcs8_der(der).unwrap();
+        let mut out = [0; 256];
+        let params = OaepParameters { digest, mgf1_digest: digest };
+        assert_eq!(key.decrypt(ciphertext, b"", params, &mut out).unwrap(), b"");
+    }
+}
