@@ -15,6 +15,30 @@ impl Scalar {
     pub(crate) const BYTES: usize = 66;
     pub(crate) const ORDER_BITS: usize = 521;
 
+    const ORDER: [u64; 9] = [
+        0xbb6f_b71e_9138_6409,
+        0x3bb5_c9b8_899c_47ae,
+        0x7fcc_0148_f709_a5d0,
+        0x5186_8783_bf2f_966b,
+        0xffff_ffff_ffff_fffa,
+        0xffff_ffff_ffff_ffff,
+        0xffff_ffff_ffff_ffff,
+        0xffff_ffff_ffff_ffff,
+        0x0000_0000_0000_01ff,
+    ];
+
+    const ORDER_R2: [u64; 9] = [
+        0x137c_d04d_cf15_dd04,
+        0xf707_badc_e554_7ea3,
+        0x12a7_8d38_7945_73ff,
+        0xd372_1ef5_57f7_5e06,
+        0xdd6e_23d8_2e49_c7db,
+        0xcff3_d142_b775_6e3e,
+        0x5bcc_6d61_a8e5_67bc,
+        0x2d8e_03d1_492d_0d45,
+        0x0000_0000_0000_003d,
+    ];
+
     /// Decode a scalar from a big-endian integer.
     ///
     /// Leading zero bytes are accepted. The value must be in `1..n`.
@@ -83,6 +107,44 @@ impl Scalar {
         let mut reduced = Self::default();
         low::bignum_mod_n521_9(&mut reduced.0, &self.0);
         reduced
+    }
+
+    fn as_mont(&self) -> Self {
+        let mut result = Self::default();
+        low::bignum_montmul(&mut result.0, &self.0, &Self::ORDER_R2, &Self::ORDER);
+        result
+    }
+
+    fn demont(&self) -> Self {
+        let mut result = Self::default();
+        low::bignum_demont(&mut result.0, &self.0, &Self::ORDER);
+        result
+    }
+
+    fn mont_mul(&self, other: &Self) -> Self {
+        let mut result = Self::default();
+        low::bignum_montmul(&mut result.0, &self.0, &other.0, &Self::ORDER);
+        result
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        let mut result = Self::default();
+        low::bignum_modadd(&mut result.0, &self.0, &other.0, &Self::ORDER);
+        result
+    }
+
+    fn inv(&self) -> Self {
+        let mut result = Self::default();
+        let mut temporary = [0u64; 27];
+        low::bignum_modinv(&mut result.0, &self.0, &Self::ORDER, &mut temporary);
+        low::zeroise(&mut temporary);
+        result
+    }
+
+    fn raw_ecdsa_sign(&self, nonce: &Self, digest: &Self, r: &Self) -> Self {
+        let product = self.as_mont().mont_mul(&r.as_mont());
+        let numerator = product.add(&digest.as_mont());
+        nonce.inv().as_mont().mont_mul(&numerator).demont()
     }
 }
 
@@ -157,6 +219,56 @@ fn derive_public_key(private_key: &Scalar) -> Option<[u8; 133]> {
     Some(public_key)
 }
 
+/// Sign a SHA-512 digest with P-521 and an RFC 6979 nonce.
+pub(crate) fn sign_sha512_rfc6979(
+    private_key: &Scalar,
+    digest: &[u8],
+) -> Result<[u8; 132], Error> {
+    use crate::high::hash::{Hash, Sha512};
+    use crate::high::hmac_drbg::HmacDrbg;
+    use crate::mid::rng::RandomSource;
+
+    if digest.len() != Sha512::zeroed_output().as_ref().len() {
+        return Err(Error::WrongLength);
+    }
+    let e = Scalar::from_hash(digest)?;
+    let mut encoded_private_key = private_key.as_bytes();
+    let encoded_e = e.as_bytes();
+    let mut rng = HmacDrbg::<Sha512>::new(&encoded_private_key, &encoded_e, &[]);
+    low::zeroise(&mut encoded_private_key);
+
+    let mut candidate = [0u8; Scalar::BYTES];
+    for _ in 0..64 {
+        if let Err(error) = rng.fill(&mut candidate) {
+            low::zeroise(&mut candidate);
+            return Err(error);
+        }
+        let nonce = Scalar::from_candidate(&candidate);
+        low::zeroise(&mut candidate);
+        let Ok(nonce) = nonce else {
+            continue;
+        };
+        let Some(point) = derive_public_key(&nonce) else {
+            continue;
+        };
+        let r = Scalar::from_bytes_reduced(&point[1..67])?;
+        if r.is_zero() {
+            continue;
+        }
+        let s = private_key.raw_ecdsa_sign(&nonce, &e, &r);
+        if s.is_zero() {
+            continue;
+        }
+
+        let mut signature = [0u8; 132];
+        signature[..Scalar::BYTES].copy_from_slice(&r.as_bytes());
+        signature[Scalar::BYTES..].copy_from_slice(&s.as_bytes());
+        return Ok(signature);
+    }
+    low::zeroise(&mut candidate);
+    Err(Error::RngFailed)
+}
+
 impl Drop for Scalar {
     fn drop(&mut self) {
         low::zeroise(&mut self.0);
@@ -175,18 +287,6 @@ mod tests {
     use super::*;
     use crate::high::asn1::{self, Type};
 
-    const ORDER: [u64; 9] = [
-        0xbb6f_b71e_9138_6409,
-        0x3bb5_c9b8_899c_47ae,
-        0x7fcc_0148_f709_a5d0,
-        0x5186_8783_bf2f_966b,
-        0xffff_ffff_ffff_fffa,
-        0xffff_ffff_ffff_ffff,
-        0xffff_ffff_ffff_ffff,
-        0xffff_ffff_ffff_ffff,
-        0x0000_0000_0000_01ff,
-    ];
-
     fn field_prime_minus_order() -> [u8; Scalar::BYTES] {
         let mut difference = [0u8; Scalar::BYTES];
         difference[33..].copy_from_slice(&[
@@ -199,7 +299,7 @@ mod tests {
 
     #[test]
     fn scalar_encoding_and_range_checks() {
-        let encoded_order = util::u64x9_to_big_endian(&ORDER);
+        let encoded_order = util::u64x9_to_big_endian(&Scalar::ORDER);
         let order_bytes: [u8; Scalar::BYTES] = encoded_order[6..].try_into().unwrap();
         assert_eq!(Scalar::from_bytes_checked(&order_bytes).err(), Some(Error::OutOfRange));
 
@@ -337,5 +437,83 @@ mod tests {
         assert_eq!(actual.as_slice(), released.public_key().as_ref());
         let released_spki: PublicKeyX509Der<'_> = released.public_key().as_der().unwrap();
         assert_eq!(expected_spki.as_slice(), released_spki.as_ref());
+    }
+
+    #[test]
+    fn rfc6979_p521_sha512_signature_matches_vector_and_aws_lc() {
+        use aws_lc_rs::signature::{ECDSA_P521_SHA512_ASN1, UnparsedPublicKey};
+        use crate::high::hash::{Hash, Sha512};
+
+        let private_key = hex::decode(concat!(
+            "00FAD06DAA62BA3B25D2FB40133DA757205DE67F5BB0018FEE8C86E1B68C7E75C",
+            "AA896EB32F1F47C70855836A6D16FCC1466F6D8FBEC67DB89EC0C08B0E996B83",
+            "538"
+        ))
+        .unwrap();
+        let private_key = Scalar::from_bytes_checked(&private_key).unwrap();
+        let digest = Sha512::hash(b"sample");
+        let signature = sign_sha512_rfc6979(&private_key, digest.as_ref()).unwrap();
+        assert_eq!(
+            signature.as_slice(),
+            hex::decode(concat!(
+                "00C328FAFCBD79DD77850370C46325D987CB525569FB63C5D3BC53950E6D4C5F1",
+                "74E25A1EE9017B5D450606ADD152B534931D7D4E8455CC91F9B15BF05EC36E37",
+                "7FA00617CCE7CF5064806C467F678D3B4080D6F1CC50AF26CA209417308281B68AF2",
+                "82623EAA63E5B5C0723D8B8C37FF0777B1A20F8CCB1DCCC43997F1EE0E44DA4A",
+                "67A"
+            ))
+            .unwrap()
+        );
+
+        let public_key = derive_public_key(&private_key).unwrap();
+        let mut r_storage = [0u8; Scalar::BYTES + 1];
+        let mut s_storage = [0u8; Scalar::BYTES + 1];
+        let r = asn1::Integer::new_positive(&mut r_storage, &signature[..Scalar::BYTES]);
+        let s = asn1::Integer::new_positive(&mut s_storage, &signature[Scalar::BYTES..]);
+        let value = asn1::pkix::EcdsaSigValue { r, s };
+        let mut der_signature = [0u8; 140];
+        let der_len = value
+            .encode(&mut asn1::Encoder::new(&mut der_signature))
+            .unwrap();
+        UnparsedPublicKey::new(&ECDSA_P521_SHA512_ASN1, public_key)
+            .verify(b"sample", &der_signature[..der_len])
+            .unwrap();
+    }
+
+    #[test]
+    fn apk_p521_private_key_signs_and_aws_lc_verifies() {
+        use aws_lc_rs::signature::{ECDSA_P521_SHA512_ASN1, UnparsedPublicKey};
+        use crate::high::hash::{Hash, Sha512};
+
+        let pkcs8 = include_bytes!("testdata/apk-p521.pkcs8.der");
+        let key = crate::high::pkcs8::Key::decode(
+            pkcs8,
+            &asn1::oid::id_ecPublicKey,
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        )
+        .unwrap();
+        let sec1 = asn1::pkix::EcPrivateKey::from_bytes(key.private_key()).unwrap();
+        let private_key = Scalar::from_bytes_checked(sec1.privateKey.as_octets()).unwrap();
+        let message = b"APK P-521 fixture signing";
+        let digest = Sha512::hash(message);
+        let signature = sign_sha512_rfc6979(&private_key, digest.as_ref()).unwrap();
+        assert_eq!(
+            signature,
+            sign_sha512_rfc6979(&private_key, digest.as_ref()).unwrap()
+        );
+
+        let public_key = derive_public_key(&private_key).unwrap();
+        let mut r_storage = [0u8; Scalar::BYTES + 1];
+        let mut s_storage = [0u8; Scalar::BYTES + 1];
+        let r = asn1::Integer::new_positive(&mut r_storage, &signature[..Scalar::BYTES]);
+        let s = asn1::Integer::new_positive(&mut s_storage, &signature[Scalar::BYTES..]);
+        let value = asn1::pkix::EcdsaSigValue { r, s };
+        let mut der_signature = [0u8; 140];
+        let der_len = value
+            .encode(&mut asn1::Encoder::new(&mut der_signature))
+            .unwrap();
+        UnparsedPublicKey::new(&ECDSA_P521_SHA512_ASN1, public_key)
+            .verify(message, &der_signature[..der_len])
+            .unwrap();
     }
 }
