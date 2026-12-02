@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
+#![cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+
 use graviola::hashing::{Hash, Sha256, Sha384, Sha512};
 use graviola::signing::rsa::{SigningKey, VerifyingKey};
 
