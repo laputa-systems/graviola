@@ -446,7 +446,10 @@ impl<const N: usize> PosInt<N> {
         let mut res = [0u64; 32];
         low::bignum_kmul_16_32(&mut res, self.as_words(), v.as_words(), &mut tmp);
 
-        Self::mont_reduce8(&mut res, n, n0)
+        let result = Self::mont_reduce8(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
+        result
     }
 
     /// Specialisation of `mont_mul`, using 2048-bit karatsuba multiplier
@@ -455,7 +458,10 @@ impl<const N: usize> PosInt<N> {
         let mut res = [0u64; 64];
         low::bignum_kmul_32_64(&mut res, self.as_words(), v.as_words(), &mut tmp);
 
-        Self::mont_reduce8(&mut res, n, n0)
+        let result = Self::mont_reduce8(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
+        result
     }
 
     /// Specialisation of `mont_sqr`, using 1024-bit karatsuba squaring
@@ -464,7 +470,10 @@ impl<const N: usize> PosInt<N> {
         let mut res = [0u64; 32];
         low::bignum_ksqr_16_32(&mut res, self.as_words(), &mut tmp);
 
-        Self::mont_reduce8(&mut res, n, n0)
+        let result = Self::mont_reduce8(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
+        result
     }
 
     /// Variant of `mont_sqr_1024` that replaces `self` with the result
@@ -475,6 +484,8 @@ impl<const N: usize> PosInt<N> {
         low::bignum_ksqr_16_32(&mut res, self.as_words(), &mut tmp);
 
         self.mont_reduce8_in_place(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
     }
 
     /// Specialisation of `mont_sqr`, using 2048-bit karatsuba squaring
@@ -483,7 +494,10 @@ impl<const N: usize> PosInt<N> {
         let mut res = [0u64; 64];
         low::bignum_ksqr_32_64(&mut res, self.as_words(), &mut tmp);
 
-        Self::mont_reduce8(&mut res, n, n0)
+        let result = Self::mont_reduce8(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
+        result
     }
 
     /// Variant of `mont_sqr_2048` that replaces `self` with the result
@@ -494,6 +508,8 @@ impl<const N: usize> PosInt<N> {
         low::bignum_ksqr_32_64(&mut res, self.as_words(), &mut tmp);
 
         self.mont_reduce8_in_place(&mut res, n, n0);
+        low::zeroise(&mut tmp);
+        low::zeroise(&mut res);
     }
 
     /// Full montgomery reduction, specialised for multiples of 8 word reductions.
