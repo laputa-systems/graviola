@@ -203,10 +203,29 @@ impl OaepPrivateKey {
             looking &= !one;
         }
         valid &= !looking;
-        if !bool::from(valid) { return Err(Error::DecryptFailed); }
+        if !low::ct::into_public(bool::from(valid)) { return Err(Error::DecryptFailed); }
+        let start = low::ct::into_public(start);
         let message = &db[h + start as usize..];
         if out.len() < message.len() { return Err(Error::WrongLength); }
         out[..message.len()].copy_from_slice(message);
+        low::ct::public_slice(&out[..message.len()]);
         Ok(&out[..message.len()])
+    }
+}
+
+#[cfg(all(test, feature = "__ctgrind"))]
+mod ct_tests {
+    use super::{OaepDigest, OaepParameters, OaepPrivateKey};
+    use crate::Error;
+
+    #[test]
+    fn decrypt_valid_vector_and_reject_wrong_label() {
+        let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("../../tests/fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+        let ciphertext = include_bytes!("../../tests/fixtures/wycheproof-oaep-sha256-sha1-9.ct");
+        let label: Vec<u8> = (0..20).collect();
+        let params = OaepParameters { digest: OaepDigest::Sha256, mgf1_digest: OaepDigest::Sha1 };
+        let mut out = [0u8; 256];
+        assert_eq!(key.decrypt(ciphertext, &label, params, &mut out).unwrap(), b"123400");
+        assert_eq!(key.decrypt(ciphertext, b"wrong label", params, &mut out), Err(Error::DecryptFailed));
     }
 }

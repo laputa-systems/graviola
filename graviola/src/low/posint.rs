@@ -12,6 +12,15 @@ pub(crate) struct PosInt<const N: usize> {
     used: usize,
 }
 
+// Arithmetic can produce plaintext, blinding factors, or key-derived values in
+// intermediate PosInts. Clear every value, including temporaries, on drop.
+impl<const N: usize> Drop for PosInt<N> {
+    fn drop(&mut self) {
+        low::zeroise(&mut self.words);
+        low::zeroise_value(&mut self.used);
+    }
+}
+
 impl<const N: usize> PosInt<N> {
     /// Makes a minimum-width zero.
     pub(crate) fn zero() -> Self {
@@ -847,9 +856,8 @@ impl<const N: usize> PosInt<N> {
     }
 }
 
-/// A `SecretPosInt` is a `PosInt` containing long-term key material.
-///
-/// It is zeroed on drop.
+/// A `SecretPosInt` marks secret arithmetic inputs for constant-time tests.
+/// All `PosInt` values are zeroed on drop.
 pub(crate) struct SecretPosInt<const N: usize>(PosInt<N>);
 
 impl<const N: usize> From<PosInt<N>> for SecretPosInt<N> {
@@ -872,13 +880,6 @@ impl<const N: usize> Deref for SecretPosInt<N> {
 impl<const N: usize> DerefMut for SecretPosInt<N> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
-    }
-}
-
-impl<const N: usize> Drop for SecretPosInt<N> {
-    fn drop(&mut self) {
-        low::zeroise(self.as_mut_words());
-        low::zeroise_value(&mut self.used);
     }
 }
 
