@@ -45,14 +45,10 @@ impl<C: Curve> SigningKey<C> {
         let key = Self::from_sec1_der(p8.private_key())?;
 
         if let Some(alleged_public_key) = p8.public_key() {
-            let mut actual_public_key_buf = [0u8; MAX_UNCOMPRESSED_PUBLIC_KEY_LEN];
-            let actual_public_key = key
+            key
                 .private_key
-                .public_key_encode_uncompressed(&mut actual_public_key_buf)?;
-
-            if alleged_public_key != actual_public_key {
-                return Err(KeyFormatError::MismatchedPkcs8PublicKey.into());
-            }
+                .validate_public_key(alleged_public_key)
+                .map_err(|_| KeyFormatError::MismatchedPkcs8PublicKey)?;
         }
 
         Ok(key)
@@ -92,16 +88,11 @@ impl<C: Curve> SigningKey<C> {
             _ => return Err(KeyFormatError::MismatchedSec1Curve.into()),
         }
 
-        let private_key = C::PrivateKey::from_bytes(ecpk.privateKey.as_octets())?;
+        let mut private_key = C::PrivateKey::from_bytes(ecpk.privateKey.as_octets())?;
 
         if let Some(expected_public_key) = ecpk.publicKey.inner() {
-            let mut encoded_public_key_buf = [0u8; MAX_UNCOMPRESSED_PUBLIC_KEY_LEN];
-            let encoded_public_key =
-                private_key.public_key_encode_uncompressed(&mut encoded_public_key_buf)?;
-
-            if encoded_public_key != expected_public_key.as_octets() {
-                return Err(KeyFormatError::MismatchedSec1PublicKey.into());
-            }
+            private_key.record_public_key(expected_public_key.as_octets())
+                .map_err(|_| KeyFormatError::MismatchedSec1PublicKey)?;
         }
 
         Ok(Self { private_key })
@@ -370,7 +361,7 @@ impl<C: Curve> VerifyingKey<C> {
         Ok((r, s))
     }
 
-    /// Decodes a SubjectPublicKeyInfo containing an uncompressed point on curve `C`.
+    /// Decodes a SubjectPublicKeyInfo containing a point on curve `C`.
     pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
         let spki = asn1::pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
         if spki.algorithm.algorithm != asn1::oid::id_ecPublicKey
@@ -378,7 +369,9 @@ impl<C: Curve> VerifyingKey<C> {
         {
             return Err(KeyFormatError::MismatchedSpkiAlgorithm.into());
         }
-        Self::from_x962_uncompressed(spki.subjectPublicKey.as_octets())
+        let _entry = Entry::new_public();
+        C::PublicKey::from_x962(spki.subjectPublicKey.as_octets())
+            .map(|public_key| Self { public_key })
     }
 
     /// Verifies a DER-encoded ECDSA signature against a completed SHA-2 digest.

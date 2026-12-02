@@ -60,6 +60,21 @@ pub trait PrivateKey<C: Curve + ?Sized> {
     #[allow(dead_code)] // ??? false positive
     fn public_key_encode_uncompressed<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error>;
 
+    /// Validate an encoded public key against this private key.
+    fn validate_public_key(&self, encoded: &[u8]) -> Result<(), Error> {
+        let mut buffer = [0u8; MAX_UNCOMPRESSED_PUBLIC_KEY_LEN];
+        if self.public_key_encode_uncompressed(&mut buffer)? == encoded {
+            Ok(())
+        } else {
+            Err(Error::BadSignature)
+        }
+    }
+
+    /// Validate an encoded public key and retain its encoding where supported.
+    fn record_public_key(&mut self, encoded: &[u8]) -> Result<(), Error> {
+        self.validate_public_key(encoded)
+    }
+
     /// The raw RSA signing operation: `(e + r * d) / k`, where self aka `d`.
     fn raw_ecdsa_sign(&self, k: &Self, e: &C::Scalar, r: &C::Scalar) -> C::Scalar;
 }
@@ -77,6 +92,14 @@ pub trait PublicKey<C: Curve + ?Sized> {
     fn from_x962_uncompressed(bytes: &[u8]) -> Result<Self, Error>
     where
         Self: Sized;
+
+    /// Decode an X9.62 public point in a supported encoding.
+    fn from_x962(bytes: &[u8]) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        Self::from_x962_uncompressed(bytes)
+    }
 
     /// Raw ECDSA verification primitive.
     fn raw_ecdsa_verify(&self, r: &C::Scalar, s: &C::Scalar, e: &C::Scalar) -> Result<(), Error>;
@@ -344,7 +367,10 @@ impl Curve for P521 {
             let scalar = p521::Scalar::from_candidate(&candidate);
             crate::low::zeroise(&mut candidate);
             if let Ok(scalar) = scalar {
-                return Ok(P521PrivateKey(scalar));
+                return Ok(P521PrivateKey {
+                    scalar,
+                    encoding: PointEncoding::Uncompressed,
+                });
             }
         }
         crate::low::zeroise(&mut candidate);
@@ -356,7 +382,36 @@ impl private::Sealed for P521 {}
 
 /// A P-521 ECDSA private key.
 #[derive(Debug)]
-pub struct P521PrivateKey(p521::Scalar);
+pub struct P521PrivateKey {
+    scalar: p521::Scalar,
+    encoding: PointEncoding,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum PointEncoding {
+    Compressed,
+    Uncompressed,
+}
+
+fn encode_p521_point<'a>(
+    point: &[u8; 133],
+    encoding: PointEncoding,
+    out: &'a mut [u8],
+) -> Result<&'a [u8], Error> {
+    match encoding {
+        PointEncoding::Uncompressed => {
+            let out = out.get_mut(..133).ok_or(Error::OutOfRange)?;
+            out.copy_from_slice(point);
+            Ok(out)
+        }
+        PointEncoding::Compressed => {
+            let out = out.get_mut(..67).ok_or(Error::OutOfRange)?;
+            out[0] = 2 | (point[132] & 1);
+            out[1..].copy_from_slice(&point[1..67]);
+            Ok(out)
+        }
+    }
+}
 
 impl P521PrivateKey {
     /// Return the corresponding public key as a 133-byte X9.62 uncompressed point.
@@ -365,27 +420,44 @@ impl P521PrivateKey {
     ///
     /// Panics if scalar multiplication fails to produce a finite point.
     pub fn public_key_uncompressed(&self) -> [u8; 133] {
-        p521::public_key_uncompressed(&self.0)
+        p521::public_key_uncompressed(&self.scalar)
+    }
+
+    /// Encode the public point in the form preserved from the imported key.
+    /// Keys without an embedded public point use uncompressed encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::OutOfRange`] if `out` is too short.
+    ///
+    /// # Panics
+    ///
+    /// Panics if scalar multiplication fails to produce a finite point.
+    pub fn public_key_x962<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        encode_p521_point(&self.public_key_uncompressed(), self.encoding, out)
     }
 }
 
 impl PrivateKey<P521> for P521PrivateKey {
     fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        Ok(Self(p521::Scalar::from_bytes_checked(bytes)?))
+        Ok(Self {
+            scalar: p521::Scalar::from_bytes_checked(bytes)?,
+            encoding: PointEncoding::Uncompressed,
+        })
     }
 
     fn encode<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let out = out
             .get_mut(..p521::Scalar::BYTES)
             .ok_or(Error::OutOfRange)?;
-        let mut encoded = self.0.as_bytes();
+        let mut encoded = self.scalar.as_bytes();
         out.copy_from_slice(&encoded);
         crate::low::zeroise(&mut encoded);
         Ok(out)
     }
 
     fn public_key_x_scalar(&self) -> P521Scalar {
-        P521Scalar(p521::public_key_x_scalar(&self.0))
+        P521Scalar(p521::public_key_x_scalar(&self.scalar))
     }
 
     fn public_key_encode_uncompressed<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
@@ -394,14 +466,40 @@ impl PrivateKey<P521> for P521PrivateKey {
         Ok(out)
     }
 
+    fn validate_public_key(&self, encoded: &[u8]) -> Result<(), Error> {
+        let encoding = match (encoded.first(), encoded.len()) {
+            (Some(2 | 3), 67) => PointEncoding::Compressed,
+            (Some(4), 133) => PointEncoding::Uncompressed,
+            _ => return Err(Error::BadSignature),
+        };
+        let mut buffer = [0u8; 133];
+        if encode_p521_point(&self.public_key_uncompressed(), encoding, &mut buffer)? != encoded {
+            return Err(Error::BadSignature);
+        }
+        Ok(())
+    }
+
+    fn record_public_key(&mut self, encoded: &[u8]) -> Result<(), Error> {
+        self.validate_public_key(encoded)?;
+        self.encoding = if encoded.len() == 67 {
+            PointEncoding::Compressed
+        } else {
+            PointEncoding::Uncompressed
+        };
+        Ok(())
+    }
+
     fn raw_ecdsa_sign(&self, k: &Self, e: &P521Scalar, r: &P521Scalar) -> P521Scalar {
-        P521Scalar(self.0.raw_ecdsa_sign(&k.0, &e.0, &r.0))
+        P521Scalar(self.scalar.raw_ecdsa_sign(&k.scalar, &e.0, &r.0))
     }
 }
 
 /// A validated P-521 ECDSA public key.
 #[derive(Clone, Debug)]
-pub struct P521PublicKey([u64; 27]);
+pub struct P521PublicKey {
+    point: [u64; 27],
+    encoding: PointEncoding,
+}
 
 impl P521PublicKey {
     /// Return this key as a 133-byte X9.62 uncompressed point.
@@ -410,13 +508,39 @@ impl P521PublicKey {
     ///
     /// Panics if the validated point becomes the point at infinity.
     pub fn as_bytes_uncompressed(&self) -> [u8; 133] {
-        p521::encode_public_point(&self.0)
+        p521::encode_public_point(&self.point)
+    }
+
+    /// Encode the public point in the form preserved from the imported key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::OutOfRange`] if `out` is too short.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the validated point becomes the point at infinity.
+    pub fn as_bytes_x962<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        encode_p521_point(&self.as_bytes_uncompressed(), self.encoding, out)
     }
 }
 
 impl PublicKey<P521> for P521PublicKey {
     fn from_x962_uncompressed(bytes: &[u8]) -> Result<Self, Error> {
-        Ok(Self(p521::decode_public_point(bytes)?))
+        Ok(Self {
+            point: p521::decode_public_point(bytes)?,
+            encoding: PointEncoding::Uncompressed,
+        })
+    }
+
+    fn from_x962(bytes: &[u8]) -> Result<Self, Error> {
+        match (bytes.first(), bytes.len()) {
+            (Some(2 | 3), 67) => Ok(Self {
+                point: p521::decode_public_point_compressed(bytes)?,
+                encoding: PointEncoding::Compressed,
+            }),
+            _ => Self::from_x962_uncompressed(bytes),
+        }
     }
 
     fn raw_ecdsa_verify(
@@ -425,7 +549,7 @@ impl PublicKey<P521> for P521PublicKey {
         s: &P521Scalar,
         e: &P521Scalar,
     ) -> Result<(), Error> {
-        p521::raw_ecdsa_verify(&self.0, &r.0, &s.0, &e.0)
+        p521::raw_ecdsa_verify(&self.point, &r.0, &s.0, &e.0)
     }
 }
 
@@ -519,6 +643,111 @@ mod tests {
                 .verify_asn1::<Sha512>(&[b"altered"], signature)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn p521_compressed_key_import_preserves_encoding_and_checks_private_point() {
+        use crate::high::asn1::{self, Type};
+        use crate::high::ecdsa::{SigningKey, VerifyingKey};
+        use crate::high::hash::Sha512;
+
+        let original = SigningKey::<P521>::from_pkcs8_der(include_bytes!(
+            "../mid/testdata/apk-p521.pkcs8.der"
+        )).unwrap();
+        let uncompressed = original.private_key.public_key_uncompressed();
+        let mut compressed = [0u8; 67];
+        compressed[0] = 2 | (uncompressed[132] & 1);
+        compressed[1..].copy_from_slice(&uncompressed[1..67]);
+        assert!(VerifyingKey::<P521>::from_x962_uncompressed(&compressed).is_err());
+
+        let spki = asn1::pkix::SubjectPublicKeyInfo {
+            algorithm: asn1::pkix::AlgorithmIdentifier {
+                algorithm: asn1::oid::id_ecPublicKey.clone(),
+                parameters: Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+            },
+            subjectPublicKey: asn1::BitString::new(&compressed),
+        };
+        let mut spki_buffer = [0u8; 180];
+        let spki_len = spki.encode(&mut asn1::Encoder::new(&mut spki_buffer)).unwrap();
+        let public = VerifyingKey::<P521>::from_spki_der(&spki_buffer[..spki_len]).unwrap();
+        let mut out = [0u8; 133];
+        assert_eq!(public.public_key.as_bytes_x962(&mut out).unwrap(), compressed);
+        assert_eq!(public.public_key.as_bytes_uncompressed(), uncompressed);
+        assert!(public.public_key.as_bytes_x962(&mut out[..66]).is_err());
+
+        let mut scalar = [0u8; 66];
+        original.private_key.encode(&mut scalar).unwrap();
+        let sec1 = asn1::pkix::EcPrivateKey {
+            version: asn1::pkix::EcPrivateKeyVer::ecPrivkeyVer1,
+            privateKey: asn1::OctetString::new(&scalar),
+            parameters: asn1::oid::secp521r1.clone().into(),
+            publicKey: asn1::BitString::new(&compressed).into(),
+        };
+        let mut sec1_buffer = [0u8; 256];
+        let sec1_len = sec1.encode(&mut asn1::Encoder::new(&mut sec1_buffer)).unwrap();
+        let private = SigningKey::<P521>::from_sec1_der(&sec1_buffer[..sec1_len]).unwrap();
+        assert_eq!(private.private_key.public_key_x962(&mut out).unwrap(), compressed);
+        let pkcs8 = crate::high::pkcs8::Key::construct(
+            &sec1_buffer[..sec1_len],
+            Some(&uncompressed),
+            asn1::oid::id_ecPublicKey.clone(),
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        );
+        let mut pkcs8_buffer = [0u8; 512];
+        let pkcs8 = pkcs8.encode(&mut pkcs8_buffer).unwrap();
+        let wrapped = SigningKey::<P521>::from_pkcs8_der(pkcs8).unwrap();
+        assert_eq!(wrapped.private_key.public_key_x962(&mut out).unwrap(), compressed);
+        let mut signature = [0u8; 140];
+        let signature = private.sign_asn1::<Sha512>(&[b"compressed key"], &mut signature).unwrap();
+        public.verify_asn1::<Sha512>(&[b"compressed key"], signature).unwrap();
+
+        compressed[0] ^= 1;
+        let wrong_outer = crate::high::pkcs8::Key::construct(
+            &sec1_buffer[..sec1_len],
+            Some(&compressed),
+            asn1::oid::id_ecPublicKey.clone(),
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        );
+        let wrong_outer = wrong_outer.encode(&mut pkcs8_buffer).unwrap();
+        assert!(SigningKey::<P521>::from_pkcs8_der(wrong_outer).is_err());
+        let wrong = asn1::pkix::EcPrivateKey {
+            version: asn1::pkix::EcPrivateKeyVer::ecPrivkeyVer1,
+            privateKey: asn1::OctetString::new(&scalar),
+            parameters: asn1::oid::secp521r1.clone().into(),
+            publicKey: asn1::BitString::new(&compressed).into(),
+        };
+        let wrong_len = wrong.encode(&mut asn1::Encoder::new(&mut sec1_buffer)).unwrap();
+        assert!(SigningKey::<P521>::from_sec1_der(&sec1_buffer[..wrong_len]).is_err());
+
+        let without_public = asn1::pkix::EcPrivateKey {
+            version: asn1::pkix::EcPrivateKeyVer::ecPrivkeyVer1,
+            privateKey: asn1::OctetString::new(&scalar),
+            parameters: asn1::oid::secp521r1.clone().into(),
+            publicKey: asn1::Context::absent(),
+        };
+        let no_public_len = without_public.encode(&mut asn1::Encoder::new(&mut sec1_buffer)).unwrap();
+        let no_public = SigningKey::<P521>::from_sec1_der(&sec1_buffer[..no_public_len]).unwrap();
+        assert_eq!(no_public.private_key.public_key_x962(&mut out).unwrap(), uncompressed);
+        compressed[0] ^= 1;
+        let pkcs8 = crate::high::pkcs8::Key::construct(
+            &sec1_buffer[..no_public_len],
+            Some(&compressed),
+            asn1::oid::id_ecPublicKey.clone(),
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        );
+        let pkcs8 = pkcs8.encode(&mut pkcs8_buffer).unwrap();
+        let no_public = SigningKey::<P521>::from_pkcs8_der(pkcs8).unwrap();
+        assert_eq!(no_public.private_key.public_key_x962(&mut out).unwrap(), uncompressed);
+        let original_sec1 = original.to_sec1_der(&mut sec1_buffer).unwrap();
+        let pkcs8 = crate::high::pkcs8::Key::construct(
+            original_sec1,
+            Some(&compressed),
+            asn1::oid::id_ecPublicKey.clone(),
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        );
+        let pkcs8 = pkcs8.encode(&mut pkcs8_buffer).unwrap();
+        let uncompressed_inner = SigningKey::<P521>::from_pkcs8_der(pkcs8).unwrap();
+        assert_eq!(uncompressed_inner.private_key.public_key_x962(&mut out).unwrap(), uncompressed);
     }
 
     #[test]

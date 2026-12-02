@@ -291,29 +291,13 @@ pub(crate) fn decode_public_point(encoded: &[u8]) -> Result<[u64; 27], Error> {
     // Check y^2 = x^3 - 3x + b mod p before passing coordinates to the
     // verified scalar-multiplication routine, whose input contract requires
     // an on-curve point.
-    let mut x2 = [0; 9];
-    let mut x3 = [0; 9];
     let mut y2 = [0; 9];
-    let mut twice_x = [0; 9];
-    let mut three_x = [0; 9];
-    let mut rhs = [0; 9];
-    let mut curve_rhs = [0; 9];
-    low::bignum_mul_p521(&mut x2, &x, &x);
-    low::bignum_mul_p521(&mut x3, &x2, &x);
+    let mut curve_rhs = curve_rhs(&x);
     low::bignum_mul_p521(&mut y2, &y, &y);
-    low::bignum_modadd(&mut twice_x, &x, &x, &FIELD_PRIME);
-    low::bignum_modadd(&mut three_x, &twice_x, &x, &FIELD_PRIME);
-    low::bignum_modadd(&mut rhs, &x3, &CURVE_B, &FIELD_PRIME);
-    low::bignum_modsub(&mut curve_rhs, &rhs, &three_x, &FIELD_PRIME);
     let valid = low::bignum_eq(&curve_rhs, &y2);
 
     low::zeroise(&mut curve_rhs);
-    low::zeroise(&mut rhs);
-    low::zeroise(&mut three_x);
-    low::zeroise(&mut twice_x);
     low::zeroise(&mut y2);
-    low::zeroise(&mut x3);
-    low::zeroise(&mut x2);
     if !valid {
         return Err(Error::BadSignature);
     }
@@ -323,6 +307,68 @@ pub(crate) fn decode_public_point(encoded: &[u8]) -> Result<[u64; 27], Error> {
     point[9..18].copy_from_slice(&y);
     point[18] = 1;
     Ok(point)
+}
+
+pub(crate) fn decode_public_point_compressed(encoded: &[u8]) -> Result<[u64; 27], Error> {
+    if encoded.len() != 67 || !matches!(encoded[0], 2 | 3) {
+        return Err(Error::BadSignature);
+    }
+    let x = util::big_endian_slice_any_size_to_u64x9(&encoded[1..])
+        .ok_or(Error::BadSignature)?;
+    if !coordinate_is_canonical(&x) {
+        return Err(Error::BadSignature);
+    }
+
+    let curve_rhs = curve_rhs(&x);
+
+    // P-521 sqrt uses the fixed exponent (p + 1) / 4 = 2^519, as in
+    // https://github.com/RustCrypto/elliptic-curves/blob/e6b9f475e83b627abca7ef4ef17791540845522f/p521/src/arithmetic/field.rs
+    let mut y = curve_rhs;
+    for _ in 0..519 {
+        let mut square = [0; 9];
+        low::bignum_mul_p521(&mut square, &y, &y);
+        y = square;
+    }
+    let mut square = [0; 9];
+    low::bignum_mul_p521(&mut square, &y, &y);
+    if !low::bignum_eq(&square, &curve_rhs) {
+        return Err(Error::BadSignature);
+    }
+    if (y[0] & 1) != u64::from(encoded[0] & 1) {
+        let mut negated = [0; 9];
+        low::bignum_modsub(&mut negated, &[0; 9], &y, &FIELD_PRIME);
+        y = negated;
+    }
+    if (y[0] & 1) != u64::from(encoded[0] & 1) {
+        return Err(Error::BadSignature);
+    }
+    let encoded_y = util::u64x9_to_big_endian(&y);
+    let mut uncompressed = [0u8; 133];
+    uncompressed[0] = 4;
+    uncompressed[1..67].copy_from_slice(&encoded[1..]);
+    uncompressed[67..].copy_from_slice(&encoded_y[6..]);
+    decode_public_point(&uncompressed)
+}
+
+fn curve_rhs(x: &[u64; 9]) -> [u64; 9] {
+    let mut x2 = [0; 9];
+    let mut x3 = [0; 9];
+    let mut twice_x = [0; 9];
+    let mut three_x = [0; 9];
+    let mut rhs = [0; 9];
+    let mut result = [0; 9];
+    low::bignum_mul_p521(&mut x2, x, x);
+    low::bignum_mul_p521(&mut x3, &x2, x);
+    low::bignum_modadd(&mut twice_x, x, x, &FIELD_PRIME);
+    low::bignum_modadd(&mut three_x, &twice_x, x, &FIELD_PRIME);
+    low::bignum_modadd(&mut rhs, &x3, &CURVE_B, &FIELD_PRIME);
+    low::bignum_modsub(&mut result, &rhs, &three_x, &FIELD_PRIME);
+    low::zeroise(&mut rhs);
+    low::zeroise(&mut three_x);
+    low::zeroise(&mut twice_x);
+    low::zeroise(&mut x3);
+    low::zeroise(&mut x2);
+    result
 }
 
 fn coordinate_is_canonical(coordinate: &[u64; 9]) -> bool {
@@ -899,6 +945,42 @@ mod tests {
             decode_public_point(&off_curve).err(),
             Some(Error::BadSignature)
         );
+    }
+
+    #[test]
+    fn p521_compressed_public_points_validate_coordinates_and_parity() {
+        for scalar in [1u8, 2, 3, 7, 19, 255] {
+            let private = Scalar::from_bytes_checked(&[scalar]).unwrap();
+            let uncompressed = public_key_uncompressed(&private);
+            let mut compressed = [0u8; 67];
+            compressed[0] = 2 | (uncompressed[132] & 1);
+            compressed[1..].copy_from_slice(&uncompressed[1..67]);
+            let point = decode_public_point_compressed(&compressed).unwrap();
+            assert_eq!(encode_public_point(&point), uncompressed);
+        }
+        let uncompressed = encode_public_point(&BASE_POINT);
+        let mut compressed = [0u8; 67];
+        compressed[0] = 2 | (uncompressed[132] & 1);
+        compressed[1..].copy_from_slice(&uncompressed[1..67]);
+        let point = decode_public_point_compressed(&compressed).unwrap();
+        assert_eq!(encode_public_point(&point), uncompressed);
+
+        compressed[0] ^= 1;
+        let opposite = encode_public_point(&decode_public_point_compressed(&compressed).unwrap());
+        assert_eq!(&opposite[1..67], &uncompressed[1..67]);
+        assert_ne!(&opposite[67..], &uncompressed[67..]);
+        assert_eq!(opposite[132] & 1, compressed[0] & 1);
+
+        assert!(decode_public_point_compressed(&compressed[..66]).is_err());
+        compressed[0] = 4;
+        assert!(decode_public_point_compressed(&compressed).is_err());
+        compressed[0] = 2;
+        compressed[1..].fill(0xff);
+        compressed[1] = 1;
+        assert!(decode_public_point_compressed(&compressed).is_err());
+        compressed[1..].fill(0);
+        compressed[66] = 3;
+        assert!(decode_public_point_compressed(&compressed).is_err());
     }
 
     #[test]
