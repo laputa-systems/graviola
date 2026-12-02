@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
+
 use crate::Error;
 use crate::high::hash::{Hash, HashContext, Sha256, Sha384, Sha512};
 use crate::high::rsa::{SigningKey, VerifyingKey};
