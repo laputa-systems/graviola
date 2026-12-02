@@ -117,3 +117,54 @@ big_endian!(
     big_endian_slice_any_size_to_u64x6,
     u64x6_to_big_endian
 );
+pub(crate) fn big_endian_slice_any_size_to_u64x9(bytes: &[u8]) -> Option<[u64; 9]> {
+    let mut padded = [0u8; 9 * 8];
+    if bytes.len() > padded.len() {
+        let extra = bytes.len() - padded.len();
+        if bytes[..extra].iter().any(|byte| *byte != 0) {
+            return None;
+        }
+        padded.copy_from_slice(&bytes[extra..]);
+    } else {
+        let start = padded.len() - bytes.len();
+        padded[start..].copy_from_slice(bytes);
+    }
+
+    let mut limbs = [0u64; 9];
+    for (limb, chunk) in limbs.iter_mut().zip(padded.chunks_exact(8).rev()) {
+        *limb = u64::from_be_bytes(chunk.try_into().unwrap());
+    }
+    Some(limbs)
+}
+
+pub(crate) fn u64x9_to_big_endian(limbs: &[u64; 9]) -> [u8; 9 * 8] {
+    let mut bytes = [0u8; 9 * 8];
+    for (limb, chunk) in limbs.iter().zip(bytes.chunks_exact_mut(8).rev()) {
+        chunk.copy_from_slice(&limb.to_be_bytes());
+    }
+    bytes
+}
+
+/// Copy the leftmost `order_bits` of `hash` into `output`, as RFC 6979's
+/// `bits2int` requires. The returned slice is big-endian and may be shorter
+/// than `output` when the hash is shorter than the order bit length.
+pub(crate) fn bits2int<'a>(hash: &[u8], order_bits: usize, output: &'a mut [u8]) -> &'a [u8] {
+    assert!(order_bits > 0);
+    let input_len = hash.len().min(order_bits.div_ceil(8));
+    assert!(output.len() >= input_len);
+    output[..input_len].copy_from_slice(&hash[..input_len]);
+
+    let shift = input_len.saturating_mul(8).saturating_sub(order_bits);
+    if shift > 0 {
+        for i in (0..input_len).rev() {
+            let carry = if i == 0 {
+                0
+            } else {
+                output[i - 1] << (8 - shift)
+            };
+            output[i] = (output[i] >> shift) | carry;
+        }
+    }
+
+    &output[..input_len]
+}
