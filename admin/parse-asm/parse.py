@@ -253,7 +253,7 @@ def tokenise(s):
         label = re.compile(r"^\.?[a-zA-Z][a-zA-Z0-9_]+")
         comment = re.compile(r"^/\*.*?\*/")
         number = re.compile(r"^[\$#]?(-?0x[0-9a-fA-F]+|-?[0-9]+)")
-        operator = re.compile(r'^["\(\)\[\]{}\+\*/\-,;:#\.!][{}]?')
+        operator = re.compile(r'^["\(\)\[\]{}\+\*/\-,;:#\.!~][{}]?')
         whitespace = re.compile(r"^\s+")
 
         while s:

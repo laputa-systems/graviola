@@ -6,6 +6,10 @@
 //! HMAC is standardized in [FIPS 198](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.198-1.pdf).
 
 use super::hash::{Hash, HashContext, HashOutput};
+use crate::mid::sha1::Sha1Context;
+use crate::mid::sha2::{
+    Sha224Context, Sha256Context, Sha512_224Context, Sha512_256Context, Sha512Context,
+};
 use crate::Error;
 
 /// An in-progress HMAC computation, using hash function `H`.
@@ -18,32 +22,16 @@ pub struct Hmac<H: Hash> {
 impl<H: Hash> Hmac<H> {
     /// Create a new [`Hmac<H>`] using the given key material.
     pub fn new(key: impl AsRef<[u8]>) -> Self {
-        let mut key_block = H::zeroed_block();
-
-        let key = key.as_ref();
-        // shorten long keys
-        if key.len() > key_block.len() {
-            let h_key = H::hash(key);
-            key_block[..h_key.as_ref().len()].copy_from_slice(h_key.as_ref());
-        } else {
-            key_block[..key.len()].copy_from_slice(key);
-        }
-
-        // compute inner
-        for byte in key_block.iter_mut() {
-            *byte ^= 0x36;
-        }
-        let mut inner = H::new();
-        inner.update(&key_block);
-
-        // and outer
-        for byte in key_block.iter_mut() {
-            *byte ^= 0x5c ^ 0x36;
-        }
-        let mut outer = H::new();
-        outer.update(&key_block);
-        crate::low::zeroise(&mut key_block);
-
+        let (inner, outer) = keyed_contexts(
+            key.as_ref(),
+            &mut H::zeroed_block(),
+            H::hash,
+            |pad| {
+                let mut context = H::new();
+                context.update(pad);
+                context
+            },
+        );
         Self { inner, outer }
     }
 
@@ -72,6 +60,90 @@ impl<H: Hash> Hmac<H> {
         }
     }
 }
+
+fn keyed_contexts<C, O>(
+    key: &[u8],
+    block: &mut [u8],
+    hash: impl FnOnce(&[u8]) -> O,
+    start: impl Fn(&[u8]) -> C,
+) -> (C, C)
+where
+    O: AsRef<[u8]> + AsMut<[u8]>,
+{
+    if key.len() > block.len() {
+        let mut digest = hash(key);
+        block[..digest.as_ref().len()].copy_from_slice(digest.as_ref());
+        crate::low::zeroise(digest.as_mut());
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+
+    for byte in block.iter_mut() {
+        *byte ^= 0x36;
+    }
+    let inner = start(block);
+    for byte in block.iter_mut() {
+        *byte ^= 0x36 ^ 0x5c;
+    }
+    let outer = start(block);
+    crate::low::zeroise(block);
+    (inner, outer)
+}
+
+macro_rules! fixed_hmac {
+    ($name:ident, $algorithm:literal, $context:ty, $block_size:expr) => {
+        #[doc = concat!("An incremental HMAC using ", $algorithm, ".")]
+        #[derive(Clone)]
+        pub struct $name {
+            inner: $context,
+            outer: $context,
+        }
+
+        impl $name {
+            /// Create a keyed context. Clone it to authenticate multiple messages.
+            pub fn new(key: impl AsRef<[u8]>) -> Self {
+                let start = |bytes: &[u8]| {
+                    let mut context = <$context>::new();
+                    context.update(bytes);
+                    context
+                };
+                let (inner, outer) = keyed_contexts(
+                    key.as_ref(),
+                    &mut [0u8; $block_size],
+                    |bytes| start(bytes).finish(),
+                    start,
+                );
+                Self { inner, outer }
+            }
+
+            /// Include the next part of the message.
+            pub fn update(&mut self, bytes: impl AsRef<[u8]>) {
+                self.inner.update(bytes.as_ref());
+            }
+
+            /// Return the full authentication tag.
+            pub fn finish(mut self) -> [u8; <$context>::OUTPUT_SZ] {
+                let mut digest = self.inner.finish();
+                self.outer.update(&digest);
+                crate::low::zeroise(&mut digest);
+                self.outer.finish()
+            }
+
+            /// Verify the full tag in constant time.
+            pub fn verify(self, expected_tag: &[u8]) -> Result<(), Error> {
+                let mut tag = self.finish();
+                let equal = crate::low::ct_equal(&tag, expected_tag);
+                crate::low::zeroise(&mut tag);
+                if equal { Ok(()) } else { Err(Error::BadSignature) }
+            }
+        }
+    };
+}
+
+fixed_hmac!(HmacSha1, "legacy SHA-1", Sha1Context, Sha1Context::BLOCK_SZ);
+fixed_hmac!(HmacSha224, "SHA-224", Sha224Context, Sha256Context::BLOCK_SZ);
+fixed_hmac!(HmacSha512_224, "SHA-512/224", Sha512_224Context, Sha512Context::BLOCK_SZ);
+fixed_hmac!(HmacSha512_256, "SHA-512/256", Sha512_256Context, Sha512Context::BLOCK_SZ);
 
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]

@@ -170,7 +170,7 @@ pub mod signing {
 
     /// ECDSA signatures.
     pub mod ecdsa {
-        pub use crate::high::curve::{Curve, P256, P384};
+        pub use crate::high::curve::{Curve, P256, P384, P521};
         pub use crate::high::ecdsa::{SigningKey, VerifyingKey};
     }
 

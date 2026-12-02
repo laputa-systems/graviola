@@ -98,10 +98,10 @@ We are grateful to:
 
 ### Hashing
 
-- [x] SHA256
-- [x] SHA384 & SHA512
+- [x] SHA-224 and SHA-256
+- [x] SHA-384, SHA-512, SHA-512/224 and SHA-512/256
 - [x] SHA3-256, SHA3-512, SHAKE128, and SHAKE256
-- [x] HMAC
+- [x] HMAC with SHA-2 and legacy SHA-1
 - [x] HMAC-DRBG
 
 ### Key exchange
