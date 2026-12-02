@@ -9,7 +9,13 @@ use crate::mid::rng::RandomSource;
 mod generate;
 pub use generate::KeySize;
 
+enum InputOrder {
+    Canonical,
+    Swapped(Box<SecretRsaPosIntModP>),
+}
+
 pub(crate) struct RsaPrivateKey {
+    input_order: InputOrder,
     public: RsaPublicKey,
 
     p: SecretRsaPosIntModP,
@@ -60,6 +66,7 @@ impl RsaPrivateKey {
         let iqmp = iqmp.into();
 
         Ok(Self {
+            input_order: InputOrder::Canonical,
             public,
             p,
             q,
@@ -73,6 +80,57 @@ impl RsaPrivateKey {
             p0,
             q0,
         })
+    }
+
+    pub(crate) fn import(
+        mut p: RsaPosIntModP,
+        mut q: RsaPosIntModP,
+        d: RsaPosIntD,
+        mut dp: RsaPosIntModP,
+        mut dq: RsaPosIntModP,
+        mut iqmp: RsaPosIntModP,
+        n: RsaPosIntModN,
+        e: u32,
+    ) -> Result<Self, Error> {
+        if p.is_even() || q.is_even() || p.equals(&q)
+            || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&p.len_bytes())
+            || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&q.len_bytes())
+            || e < 3 || e & 1 == 0 {
+            return Err(Error::OutOfRange);
+        }
+        let product: RsaPosIntModN = low::PosInt::mul(&p, &q);
+        if !product.equals(&n) { return Err(Error::OutOfRange); }
+        let one = RsaPosIntModP::one();
+        let pm1 = p.sub(&one);
+        let qm1 = q.sub(&one);
+        if !dp.less_than(&pm1) || !dq.less_than(&qm1) || !iqmp.less_than(&p)
+            || !d.reduce_even(&pm1).equals(&dp) || !d.reduce_even(&qm1).equals(&dq) {
+            return Err(Error::OutOfRange);
+        }
+        let exponent = RsaPosIntModP::word(e.into());
+        let ep: RsaPosIntD = low::PosInt::mul(&dp, &exponent);
+        let eq: RsaPosIntD = low::PosInt::mul(&dq, &exponent);
+        let inverse_check: RsaPosIntD = low::PosInt::mul(&q, &iqmp);
+        if !ep.reduce_even(&pm1).equals(&one) || !eq.reduce_even(&qm1).equals(&one)
+            || !inverse_check.reduce(&p, &p.montifier()).equals(&one) {
+            return Err(Error::OutOfRange);
+        }
+        if !generate::validate_import_prime(&p, &mut super::rng::SystemRandom)?
+            || !generate::validate_import_prime(&q, &mut super::rng::SystemRandom)? {
+            return Err(Error::OutOfRange);
+        }
+        let input_order = if p.less_than(&q) {
+            core::mem::swap(&mut p, &mut q);
+            core::mem::swap(&mut dp, &mut dq);
+            let original = Box::new(iqmp.into());
+            iqmp = q.mod_inverse(&p);
+            InputOrder::Swapped(original)
+        } else {
+            InputOrder::Canonical
+        };
+        let mut key = Self::new(p, q, d, dp, dq, iqmp, n, e)?;
+        key.input_order = input_order;
+        Ok(key)
     }
 
     pub(crate) fn generate(
@@ -107,12 +165,16 @@ impl RsaPrivateKey {
         let public_modulus = self.public.n.to_bytes_asn1(public_modulus)?;
         public_exponent.copy_from_slice(&self.public.e.to_be_bytes());
 
-        let p = self.p.to_bytes_asn1(p)?;
-        let q = self.q.to_bytes_asn1(q)?;
+        let (key_p, key_q, key_dp, key_dq, key_iqmp) = match &self.input_order {
+            InputOrder::Canonical => (&self.p, &self.q, &self.dp, &self.dq, &self.iqmp),
+            InputOrder::Swapped(original) => (&self.q, &self.p, &self.dq, &self.dp, original.as_ref()),
+        };
+        let p = key_p.to_bytes_asn1(p)?;
+        let q = key_q.to_bytes_asn1(q)?;
         let d = self.d.to_bytes_asn1(d)?;
-        let dp = self.dp.to_bytes_asn1(dp)?;
-        let dq = self.dq.to_bytes_asn1(dq)?;
-        let iqmp = self.iqmp.to_bytes_asn1(iqmp)?;
+        let dp = key_dp.to_bytes_asn1(dp)?;
+        let dq = key_dq.to_bytes_asn1(dq)?;
+        let iqmp = key_iqmp.to_bytes_asn1(iqmp)?;
 
         // We are exporting this key; it is leaving the confines of this
         // library and becoming public data.

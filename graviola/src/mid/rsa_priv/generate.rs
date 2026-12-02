@@ -171,10 +171,16 @@ fn is_prime(
         return Ok(false);
     }
 
-    miller_rabin(candidate, size, rng)
+    miller_rabin(candidate, size.miller_rabin_rounds() + 1, rng)
 }
 
-fn miller_rabin(w: &MaxPosInt, size: KeySize, rng: &mut dyn RandomSource) -> Result<bool, Error> {
+pub(super) fn validate_import_prime(candidate: &MaxPosInt, rng: &mut dyn RandomSource) -> Result<bool, Error> {
+    let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
+    if !candidate.is_coprime(&small_primes) { return Ok(false); }
+    miller_rabin(candidate, 64, rng)
+}
+
+fn miller_rabin(w: &MaxPosInt, rounds: usize, rng: &mut dyn RandomSource) -> Result<bool, Error> {
     // See FIPS186-5 B.3.1:
     // Steps 1 & 2:
     let mr = MillerRabinParams::new(w);
@@ -183,7 +189,7 @@ fn miller_rabin(w: &MaxPosInt, size: KeySize, rng: &mut dyn RandomSource) -> Res
     let w_len = w.len_bits();
 
     // 4. For i = 1 to iterations do
-    let mut iter = 1..=size.miller_rabin_rounds();
+    let mut remaining = rounds;
     loop {
         // 4.1. Obtain a string b of wlen bits from a DRBG.
         //      Convert b to an integer using the algorithm in B.2.1.
@@ -207,7 +213,8 @@ fn miller_rabin(w: &MaxPosInt, size: KeySize, rng: &mut dyn RandomSource) -> Res
         };
 
         // 4.7. Continue
-        if iter.next().is_none() {
+        remaining -= 1;
+        if remaining == 0 {
             // 5. Return PROBABLY PRIME.
             return Ok(true);
         }

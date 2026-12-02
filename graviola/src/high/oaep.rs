@@ -132,6 +132,24 @@ impl OaepPublicKey {
         VerifyingKey::from_pkcs1_der(der).map(Self)
     }
 
+    /// Parse a SubjectPublicKeyInfo DER public key.
+    pub fn from_spki_der(der: &[u8]) -> Result<Self, Error> {
+        VerifyingKey::from_spki_der(der).map(Self)
+    }
+
+    /// Encode the public key as PKCS#1 DER.
+    pub fn to_pkcs1_der<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        self.0.to_pkcs1_der(out)
+    }
+
+    /// Encode the public key as SubjectPublicKeyInfo DER.
+    pub fn to_spki_der<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        self.0.to_spki_der(out)
+    }
+
+    /// Borrow the key for RSA signature verification.
+    pub fn verifying_key(&self) -> &VerifyingKey { &self.0 }
+
     /// The ciphertext size in bytes.
     pub fn modulus_len_bytes(&self) -> usize { self.0.0.modulus_len_bytes() }
 
@@ -189,6 +207,19 @@ impl OaepPrivateKey {
     pub fn from_pkcs8_der(der: &[u8]) -> Result<Self, Error> {
         SigningKey::from_pkcs8_der(der).map(Self)
     }
+
+    /// Encode the private key as PKCS#1 DER.
+    pub fn to_pkcs1_der<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        self.0.to_pkcs1_der(out)
+    }
+
+    /// Encode the private key as PKCS#8 DER.
+    pub fn to_pkcs8_der<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
+        self.0.to_pkcs8_der(out)
+    }
+
+    /// Borrow the key for RSA signing.
+    pub fn signing_key(&self) -> &SigningKey { &self.0 }
 
     /// Return the corresponding public encryption key.
     pub fn public_key(&self) -> OaepPublicKey { OaepPublicKey(self.0.public_key()) }

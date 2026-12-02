@@ -4,6 +4,7 @@
 pub use rsa_priv::KeySize;
 
 use crate::Error;
+use crate::error::KeyFormatError;
 use crate::high::asn1::{self, Type, pkix};
 use crate::high::hash::{self, Hash};
 use crate::high::{pkcs1, pkcs8};
@@ -44,6 +45,17 @@ impl VerifyingKey {
         let pub_key = rsa_pub::RsaPublicKey::new(n, e)?;
 
         Ok(Self(pub_key))
+    }
+
+    /// Decode an RSA `SubjectPublicKeyInfo` DER value.
+    pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
+        let _entry = Entry::new_public();
+        let decoded = pkix::SubjectPublicKeyInfo::parse(&mut asn1::Parser::new(bytes)).map_err(Error::Asn1Error)?;
+        if decoded.algorithm.algorithm != asn1::oid::rsaEncryption
+            || !matches!(decoded.algorithm.parameters, None | Some(asn1::Any::Null(asn1::Null))) {
+            return Err(KeyFormatError::MismatchedSpkiAlgorithm.into());
+        }
+        Self::from_pkcs1_der(decoded.subjectPublicKey.as_octets())
     }
 
     /// Encodes this RSA verification key in SubjectPublicKeyInfo DER format.
@@ -284,7 +296,9 @@ impl SigningKey {
             return Err(Error::OutOfRange);
         }
 
-        if decoded.modulus.is_negative() {
+        if [&decoded.modulus, &decoded.privateExponent, &decoded.prime1, &decoded.prime2,
+            &decoded.exponent1, &decoded.exponent2, &decoded.coefficient]
+            .iter().any(|integer| integer.is_negative()) {
             return Err(Error::OutOfRange);
         }
 
@@ -302,7 +316,7 @@ impl SigningKey {
         let dq = PosInt::from_bytes(decoded.exponent2.as_ref())?;
         let iqmp = PosInt::from_bytes(decoded.coefficient.as_ref())?;
 
-        let priv_key = rsa_priv::RsaPrivateKey::new(p, q, d, dp, dq, iqmp, n, e)?;
+        let priv_key = rsa_priv::RsaPrivateKey::import(p, q, d, dp, dq, iqmp, n, e)?;
         Ok(Self(priv_key))
     }
 
@@ -376,6 +390,7 @@ impl SigningKey {
             &asn1::oid::rsaEncryption,
             Some(asn1::Any::Null(asn1::Null)),
         )
+        .or_else(|_| pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, None))
         .and_then(|k| Self::from_pkcs1_der(k.private_key()))
     }
 
