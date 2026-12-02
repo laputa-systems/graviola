@@ -949,12 +949,17 @@ fn test_mlkem768() {
             };
 
             let decap = mlkem768::DecapKey::keygen_internal(&seed_array);
+            let imported = mlkem768::DecapKey::from_expanded_bytes(&decap.as_bytes())
+                .expect("generated expanded key is valid");
             let encap = mlkem768::EncapKey::from_bytes(&ek_array);
-            let shared_secret = decap.decaps(&mlkem768::Ciphertext::from(c_array));
+            let ciphertext = mlkem768::Ciphertext::from(c_array);
+            let imported_secret = imported.decaps_repeated(&ciphertext);
+            let shared_secret = decap.decaps(&ciphertext);
 
             match (test.result, encap) {
                 (ExpectedResult::Valid, Ok(encap)) => {
                     assert_eq!(&shared_secret.as_ref(), &test.key.as_slice());
+                    assert_eq!(imported_secret.as_ref(), test.key.as_slice());
                     assert_eq!(encap.as_bytes().as_slice(), &test.ek);
                 }
                 (ExpectedResult::Invalid, Err(_)) => {}
