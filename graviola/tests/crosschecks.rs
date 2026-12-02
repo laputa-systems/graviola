@@ -69,3 +69,21 @@ fn ed25519_key_generation() {
         );
     }
 }
+
+#[test]
+fn ed25519_signature_interoperability() {
+    for seed in [[0u8; 32], [0x42; 32], [0xff; 32]] {
+        let ours = Ed25519SigningKey::from_bytes(&seed).unwrap();
+        let aws = Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
+        let aws_public = aws_lc_rs::signature::KeyPair::public_key(&aws);
+        assert_eq!(ours.public_key().as_bytes().as_slice(), aws_public.as_ref());
+        for message in [b"".as_slice(), b"abc".as_slice(), &[0xa5; 256]] {
+            let ours_signature = ours.sign(message);
+            let aws_signature = aws.sign(message);
+            assert_eq!(ours_signature.as_slice(), aws_signature.as_ref());
+            ours.public_key().verify(aws_signature.as_ref(), message).unwrap();
+            aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ED25519, aws_public)
+                .verify(message, &ours_signature).unwrap();
+        }
+    }
+}

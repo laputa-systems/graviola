@@ -14,7 +14,8 @@ use crate::mid::rng::{RandomSource, SystemRandom};
 pub struct Ed25519VerifyingKey(ed25519::VerifyingKey);
 
 impl Ed25519VerifyingKey {
-    /// Decode from `SubjectPublicKeyInfo` DER format.
+    /// Decode from `SubjectPublicKeyInfo` DER format. The public key must
+    /// satisfy the same validation as [`Self::from_bytes`].
     pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         let decoded = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
@@ -48,7 +49,9 @@ impl Ed25519VerifyingKey {
         Ok(&output[..len])
     }
 
-    /// Decode from the 32-byte Ed25519 public key encoding.
+    /// Decode a canonical 32-byte Ed25519 public key in the non-identity
+    /// prime-order subgroup. Invalid points return [`Error::NotOnCurve`];
+    /// a different input length returns [`Error::WrongLength`].
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         ed25519::VerifyingKey::from_bytes(bytes).map(Self)
@@ -62,6 +65,8 @@ impl Ed25519VerifyingKey {
     /// Verify a `signature` against the given `message`.
     ///
     /// The signature must be precisely 64 bytes.
+    /// Its encoded point must be canonical, non-identity, and in the
+    /// prime-order subgroup.
     ///
     /// Returns `Error::BadSignature` if the signature is invalid.
     pub fn verify(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
@@ -175,6 +180,50 @@ impl Ed25519SigningKey {
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reject_small_order_public_keys() {
+        for encoded in [
+            "0100000000000000000000000000000000000000000000000000000000000000",
+            "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+            "0000000000000000000000000000000000000000000000000000000000000080",
+            "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+            "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+            "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+            "0000000000000000000000000000000000000000000000000000000000000000",
+            "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+        ] {
+            let bytes = hex::decode(encoded).unwrap();
+            assert!(Ed25519VerifyingKey::from_bytes(&bytes).is_err(), "{encoded}");
+        }
+    }
+
+    #[test]
+    fn reject_mixed_order_public_keys() {
+        for encoded in [
+            "15deb30729eb3e465c88f11b57d0c8d36eb0f670c3b22d2f80ea6049eeb2c23b",
+            "31f20adf0f25a04f6d0940d2eb6a0b7d4aa2f18c9571a6f7eb74bf059b0d7215",
+            "db3274482b52f4937b405c00496b0511a364c58d4798ceae171262803d465729",
+            "fb8ae86afa72f86ab074c3a51440df0d72c13c44cd1c4ae510681b419504974a",
+            "d8214cf8d614c1b9a3770ee4a82f372c914f098f3c4dd2d07f159fb6114d3dc4",
+            "bc0df520f0da5fb092f6bf2d1495f482b55d0e736a8e5908148b40fa64f28dea",
+            "12cd8bb7d4ad0b6c84bfa3ffb694faee5c9b3a72b8673151e8ed9d7fc2b9a8d6",
+        ] {
+            let bytes = hex::decode(encoded).unwrap();
+            assert!(Ed25519VerifyingKey::from_bytes(&bytes).is_err(), "{encoded}");
+        }
+    }
+
+    #[test]
+    fn reject_signature_with_identity_point() {
+        let public = hex::decode("7d4d0e7f6153a69b6242b522abbee685fda4420f8834b108c3bdae369ef549fa").unwrap();
+        let signature = hex::decode(concat!(
+            "0100000000000000000000000000000000000000000000000000000000000000",
+            "0000000000000000000000000000000000000000000000000000000000000000",
+        )).unwrap();
+        let key = Ed25519VerifyingKey::from_bytes(&public).unwrap();
+        assert_eq!(key.verify(&signature, &[0x3f]), Err(Error::BadSignature));
+    }
 
     #[test]
     fn pairwise() {
