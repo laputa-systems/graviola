@@ -3,6 +3,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod sha1;
 pub mod sha2;
 
 full_platform! {
