@@ -50,7 +50,7 @@ impl VerifyingKey {
     /// Decode an RSA `SubjectPublicKeyInfo` DER value.
     pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_public();
-        let decoded = pkix::SubjectPublicKeyInfo::parse(&mut asn1::Parser::new(bytes)).map_err(Error::Asn1Error)?;
+        let decoded = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
         if decoded.algorithm.algorithm != asn1::oid::rsaEncryption
             || !matches!(decoded.algorithm.parameters, None | Some(asn1::Any::Null(asn1::Null))) {
             return Err(KeyFormatError::MismatchedSpkiAlgorithm.into());

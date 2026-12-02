@@ -37,3 +37,15 @@ fn rejects_inconsistent_private_key_components() {
     let der = include_bytes!("fixtures/rsa-inconsistent-coefficient.der");
     assert!(OaepPrivateKey::from_pkcs1_der(der).is_err());
 }
+
+#[test]
+fn rejects_trailing_spki_data() {
+    let mut spki = include_bytes!("fixtures/rsa-spki.der").to_vec();
+    spki.push(0);
+    assert!(OaepPublicKey::from_spki_der(&spki).is_err());
+}
+
+#[test]
+fn rejects_out_of_range_private_exponent() {
+    assert!(OaepPrivateKey::from_pkcs1_der(include_bytes!("fixtures/rsa-large-d.der")).is_err());
+}

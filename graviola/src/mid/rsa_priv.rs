@@ -99,7 +99,7 @@ impl RsaPrivateKey {
             return Err(Error::OutOfRange);
         }
         let product: RsaPosIntModN = low::PosInt::mul(&p, &q);
-        if !product.equals(&n) { return Err(Error::OutOfRange); }
+        if !product.equals(&n) || !d.less_than(&n) { return Err(Error::OutOfRange); }
         let one = RsaPosIntModP::one();
         let pm1 = p.sub(&one);
         let qm1 = q.sub(&one);
