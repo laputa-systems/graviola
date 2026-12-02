@@ -114,6 +114,39 @@ impl SshChaCha20Poly1305 {
         Ok(())
     }
 
+    /// Encrypts the private portion of an OpenSSH key file in place.
+    ///
+    /// Each key file must use independently derived key material. This format
+    /// has no separately encrypted packet length and uses sequence number zero.
+    pub fn seal_key_file(&self, data: &mut [u8], tag_out: &mut [u8; 16]) {
+        let _entry = Entry::new_secret();
+        self.payload_cipher(0).cipher(data);
+        let mut poly_key = self.poly_key(0);
+        let mut poly = Poly1305::new(&poly_key);
+        zeroise(&mut poly_key);
+        poly.add_bytes(data);
+        tag_out.copy_from_slice(&poly.finish());
+    }
+
+    /// Authenticates and decrypts an OpenSSH key file in place.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DecryptFailed`] and leaves the ciphertext unchanged if
+    /// the tag is invalid.
+    pub fn open_key_file(&self, data: &mut [u8], tag: &[u8; 16]) -> Result<(), Error> {
+        let _entry = Entry::new_secret();
+        let mut poly_key = self.poly_key(0);
+        let mut poly = Poly1305::new(&poly_key);
+        zeroise(&mut poly_key);
+        poly.add_bytes(data);
+        if !ct_equal(&poly.finish(), tag) {
+            return Err(Error::DecryptFailed);
+        }
+        self.payload_cipher(0).cipher(data);
+        Ok(())
+    }
+
     /// The Poly1305 key: the first 32 bytes of the payload-key keystream at counter 0.
     fn poly_key(&self, sequence_number: u32) -> [u8; 32] {
         let mut key = [0u8; 32];

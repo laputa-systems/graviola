@@ -26,3 +26,15 @@ fn openssh_vector_and_authentication_failure() {
     cipher.open(0, &mut packet, &tag).unwrap();
     assert_eq!(packet, plain);
 }
+
+#[test]
+fn openssh_key_file_roundtrip() {
+    let cipher = SshChaCha20Poly1305::new(&[7; 64]);
+    for len in [0, 1, 8, 16, 63, 64, 65] {
+        let mut data = vec![42; len];
+        let mut tag = [0; 16];
+        cipher.seal_key_file(&mut data, &mut tag);
+        cipher.open_key_file(&mut data, &tag).unwrap();
+        assert_eq!(data, vec![42; len]);
+    }
+}
