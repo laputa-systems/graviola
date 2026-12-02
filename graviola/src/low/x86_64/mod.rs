@@ -30,6 +30,7 @@ pub(crate) mod bignum_madd_n25519;
 pub(crate) mod bignum_mod_n25519;
 pub(crate) mod bignum_mod_n256;
 pub(crate) mod bignum_mod_n384;
+pub(crate) mod bignum_mod_n521;
 pub(crate) mod bignum_modadd;
 pub(crate) mod bignum_modinv;
 pub(crate) mod bignum_modsub;

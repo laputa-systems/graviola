@@ -87,6 +87,7 @@ cfg_if::cfg_if! {
         pub(crate) use x86_64::bignum_mod_n25519::bignum_mod_n25519;
         pub(crate) use x86_64::bignum_mod_n256::bignum_mod_n256;
         pub(crate) use x86_64::bignum_mod_n384::bignum_mod_n384;
+        pub(crate) use x86_64::bignum_mod_n521::bignum_mod_n521_9;
         pub(crate) use x86_64::bignum_modadd::bignum_modadd;
         pub(crate) use x86_64::bignum_modinv::bignum_modinv;
         pub(crate) use x86_64::bignum_modsub::bignum_modsub;
@@ -173,6 +174,7 @@ cfg_if::cfg_if! {
         pub(crate) use aarch64::bignum_mod_n25519::bignum_mod_n25519;
         pub(crate) use aarch64::bignum_mod_n256::bignum_mod_n256;
         pub(crate) use aarch64::bignum_mod_n384::bignum_mod_n384;
+        pub(crate) use aarch64::bignum_mod_n521::bignum_mod_n521_9;
         pub(crate) use aarch64::bignum_modadd::bignum_modadd;
         pub(crate) use aarch64::bignum_modinv::bignum_modinv;
         pub(crate) use aarch64::bignum_modsub::bignum_modsub;
@@ -231,3 +233,6 @@ cfg_if::cfg_if! {
         pub(crate) use generic::sha512::sha512_compress_blocks;
     }
 }
+
+#[cfg(all(test, any(target_arch = "x86_64", target_arch = "aarch64")))]
+mod p521_tests;
