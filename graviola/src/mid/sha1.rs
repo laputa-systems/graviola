@@ -69,7 +69,7 @@ impl Sha1Context {
         self.update_blocks(last_blocks.as_ref());
 
         let mut r = [0u8; Self::OUTPUT_SZ];
-        for (out, state) in r.chunks_exact_mut(4).zip(self.h.iter()) {
+        for (out, state) in r.as_chunks_mut::<4>().0.iter_mut().zip(&self.h) {
             out.copy_from_slice(&state.to_be_bytes());
         }
         r
@@ -148,7 +148,7 @@ fn sha1_compress_block(state: &mut [u32; 5], block: &[u8]) {
 pub(crate) fn sha1_compress_blocks(state: &mut [u32; 5], blocks: &[u8]) {
     debug_assert!(blocks.len().is_multiple_of(64));
 
-    for block in blocks.chunks_exact(64) {
+    for block in blocks.as_chunks::<64>().0 {
         sha1_compress_block(state, block);
     }
 }
