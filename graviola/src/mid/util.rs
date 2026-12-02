@@ -4,6 +4,8 @@
 // Once const generics is completed this should be able to be
 // done better that way.
 
+use crate::low;
+
 macro_rules! little_endian {
     ([u64; $N:literal], $fn_array_to:ident, $fn_slice_to:ident, $fn_to_bytes:ident) => {
         pub(crate) fn $fn_array_to(b: &[u8; $N * 8]) -> [u64; $N] {
@@ -122,6 +124,7 @@ pub(crate) fn big_endian_slice_any_size_to_u64x9(bytes: &[u8]) -> Option<[u64; 9
     if bytes.len() > padded.len() {
         let extra = bytes.len() - padded.len();
         if bytes[..extra].iter().any(|byte| *byte != 0) {
+            low::zeroise(&mut padded);
             return None;
         }
         padded.copy_from_slice(&bytes[extra..]);
@@ -134,6 +137,7 @@ pub(crate) fn big_endian_slice_any_size_to_u64x9(bytes: &[u8]) -> Option<[u64; 9
     for (limb, chunk) in limbs.iter_mut().zip(padded.chunks_exact(8).rev()) {
         *limb = u64::from_be_bytes(chunk.try_into().unwrap());
     }
+    low::zeroise(&mut padded);
     Some(limbs)
 }
 

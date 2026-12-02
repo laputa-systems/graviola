@@ -64,9 +64,10 @@ impl Scalar {
 
     /// Return the canonical 66-byte big-endian encoding.
     pub(crate) fn as_bytes(&self) -> [u8; Self::BYTES] {
-        let encoded = util::u64x9_to_big_endian(&self.0);
+        let mut encoded = util::u64x9_to_big_endian(&self.0);
         let mut result = [0u8; Self::BYTES];
         result.copy_from_slice(&encoded[encoded.len() - Self::BYTES..]);
+        low::zeroise(&mut encoded);
         result
     }
 
