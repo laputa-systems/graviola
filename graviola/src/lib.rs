@@ -193,6 +193,12 @@ pub mod hashing {
 }
 
 full_platform! {
+/// Unauthenticated symmetric encryption.
+pub mod cipher {
+    #[doc(inline)]
+    pub use super::mid::aes_ctr::Aes256Ctr;
+}
+
 /// Authenticated encryption.
 pub mod aead {
     pub use super::mid::aes_gcm::AesGcm;
