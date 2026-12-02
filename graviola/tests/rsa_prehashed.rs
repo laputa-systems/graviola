@@ -167,3 +167,23 @@ fn pkcs1_type1_recovers_published_signature_and_roundtrips() {
     assert_eq!(output, [0xa5; 256]);
     assert!(private.signing_key().sign_pkcs1_message(&[0; 246], &mut signature).is_err());
 }
+
+#[test]
+fn stock_pss_distinct_mgf1_and_minimum_salt() {
+    use graviola::public_key_encryption::rsa::OaepDigest;
+    use graviola::signing::rsa::PssParameters;
+    let key = OaepPrivateKey::from_pkcs1_der(include_bytes!("fixtures/stock-pss-mgf384.pk1")).unwrap();
+    let public = key.public_key();
+    let hash = Sha256::hash(include_bytes!("fixtures/stock-pss-mgf384.msg"));
+    let params = PssParameters { digest: SignatureDigest::Sha256, mgf1_digest: OaepDigest::Sha384 };
+    let signature = include_bytes!("fixtures/stock-pss-mgf384.sig");
+    public.verifying_key().verify_pss_prehashed_with_mgf1(params, hash.as_ref(), signature, PssVerifySalt::AtLeast(32)).unwrap();
+    assert!(public.verifying_key().verify_pss_prehashed_with_mgf1(params, hash.as_ref(), signature, PssVerifySalt::AtLeast(33)).is_err());
+    assert!(public.verifying_key().verify_pss_prehashed(SignatureDigest::Sha256, hash.as_ref(), signature, PssVerifySalt::Auto).is_err());
+    let mut output = [0u8; 256];
+    for salt in [0, 32, 48] {
+        let signed = key.signing_key().sign_pss_prehashed_with_mgf1(params, hash.as_ref(), PssSignSalt::Exact(salt), &mut output).unwrap();
+        public.verifying_key().verify_pss_prehashed_with_mgf1(params, hash.as_ref(), signed, PssVerifySalt::Exact(salt)).unwrap();
+        assert_eq!(public.verifying_key().verify_pss_prehashed_with_mgf1(params, hash.as_ref(), signed, PssVerifySalt::AtLeast(32)).is_ok(), salt >= 32);
+    }
+}
