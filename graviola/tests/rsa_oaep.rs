@@ -88,3 +88,15 @@ fn wycheproof_larger_rsa_keys() {
         assert_eq!(key.decrypt(ciphertext, b"", params, &mut out).unwrap(), b"");
     }
 }
+
+#[test]
+fn encryption_enforces_oaep_message_and_output_limits() {
+    let key = OaepPrivateKey::from_pkcs8_der(include_bytes!("fixtures/wycheproof-oaep-sha256-sha1.pk8")).unwrap();
+    let params = OaepParameters { digest: OaepDigest::Sha512, mgf1_digest: OaepDigest::Sha512 };
+    let mut out = [0; 256];
+    let ciphertext = key.public_key().encrypt(&[7; 126], b"", params, &mut out).unwrap();
+    let mut decoded = [0; 256];
+    assert_eq!(key.decrypt(ciphertext, b"", params, &mut decoded).unwrap(), &[7; 126]);
+    assert_eq!(key.public_key().encrypt(&[7; 127], b"", params, &mut out), Err(Error::WrongLength));
+    assert_eq!(key.public_key().encrypt(b"", b"", params, &mut out[..255]), Err(Error::WrongLength));
+}
