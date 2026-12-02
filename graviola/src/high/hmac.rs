@@ -10,6 +10,11 @@ use crate::mid::sha1::Sha1Context;
 use crate::mid::sha2::{
     Sha224Context, Sha256Context, Sha512_224Context, Sha512_256Context, Sha512Context,
 };
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+use crate::mid::sha3::{
+    Sha3_224Context, Sha3_256Context, Sha3_384Context, Sha3_512Context, SHA3_224_R_BYTES,
+    SHA3_256_R_BYTES, SHA3_384_R_BYTES, SHA3_512_R_BYTES,
+};
 use crate::Error;
 
 /// An in-progress HMAC computation, using hash function `H`.
@@ -144,6 +149,14 @@ fixed_hmac!(HmacSha1, "legacy SHA-1", Sha1Context, Sha1Context::BLOCK_SZ);
 fixed_hmac!(HmacSha224, "SHA-224", Sha224Context, Sha256Context::BLOCK_SZ);
 fixed_hmac!(HmacSha512_224, "SHA-512/224", Sha512_224Context, Sha512Context::BLOCK_SZ);
 fixed_hmac!(HmacSha512_256, "SHA-512/256", Sha512_256Context, Sha512Context::BLOCK_SZ);
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fixed_hmac!(HmacSha3_224, "SHA3-224", Sha3_224Context, SHA3_224_R_BYTES);
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fixed_hmac!(HmacSha3_256, "SHA3-256", Sha3_256Context, SHA3_256_R_BYTES);
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fixed_hmac!(HmacSha3_384, "SHA3-384", Sha3_384Context, SHA3_384_R_BYTES);
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+fixed_hmac!(HmacSha3_512, "SHA3-512", Sha3_512Context, SHA3_512_R_BYTES);
 
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
@@ -168,6 +181,59 @@ mod tests {
         h.update(b"world");
         assert_eq!(h.finish(),
                    HashOutput::Sha512(*b"\x66\x68\xed\x2f\x7d\x01\x6c\x5f\x12\xd7\x80\x8f\xc4\xf2\xd1\xdc\x48\x51\x62\x2d\x7f\x15\x61\x6d\xe9\x47\xa8\x23\xb3\xee\x67\xd7\x61\xb9\x53\xf0\x95\x60\xda\x30\x1f\x83\x29\x02\x02\r\xd1\xc6\x4f\x49\x6d\xf3\x7e\xb7\xac\x4f\xd2\xfe\xee\xb6\x7d\x77\xba\x9b"));
+    }
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[test]
+    fn sha3_hmac_known_answers_and_streaming() {
+        macro_rules! check {
+            ($ty:ty, $block:expr, $expected:literal) => {{
+                let mut h = <$ty>::new([0x0b; 20]);
+                h.update(b"Hi ");
+                h.update(b"There");
+                let tag = h.finish();
+                assert_eq!(hex::encode(tag), $expected);
+
+                let mut valid = <$ty>::new([0x0b; 20]);
+                valid.update(b"Hi There");
+                valid.verify(&tag).unwrap();
+
+                let mut wrong = <$ty>::new([0x0b; 20]);
+                wrong.update(b"Hi There");
+                assert_eq!(wrong.verify(&tag[..tag.len() - 1]), Err(Error::BadSignature));
+
+                let key: Vec<u8> = (0..$block + 1).map(|i| i as u8).collect();
+                let message: Vec<u8> = (0..$block + 3).map(|i| (i * 7) as u8).collect();
+                let mut one_shot = <$ty>::new(&key);
+                one_shot.update(&message);
+                let expected = one_shot.finish();
+                let mut chunked = <$ty>::new(&key);
+                for part in message.chunks(7) {
+                    chunked.update(part);
+                }
+                assert_eq!(chunked.finish(), expected);
+            }};
+        }
+        check!(
+            HmacSha3_224,
+            SHA3_224_R_BYTES,
+            "3b16546bbc7be2706a031dcafd56373d9884367641d8c59af3c860f7"
+        );
+        check!(
+            HmacSha3_256,
+            SHA3_256_R_BYTES,
+            "ba85192310dffa96e2a3a40e69774351140bb7185e1202cdcc917589f95e16bb"
+        );
+        check!(
+            HmacSha3_384,
+            SHA3_384_R_BYTES,
+            "68d2dcf7fd4ddd0a2240c8a437305f61fb7334cfb5d0226e1bc27dc10a2e723a20d370b47743130e26ac7e3d532886bd"
+        );
+        check!(
+            HmacSha3_512,
+            SHA3_512_R_BYTES,
+            "eb3fbd4b2eaab8f5c504bd3a41465aacec15770a7cabac531e482f860b5ec7ba47ccb2c6f2afce8f88d22b6dc61380f23a668fd3888bb80537c0a0b86407689e"
+        );
     }
 
     #[test]

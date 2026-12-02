@@ -12,63 +12,42 @@ use crate::low::{
     sha3_keccak6of8_f1600, sha3_keccak8_f1600, sha3_shake256_8x_one_block,
 };
 
-/// A context for incremental computation of SHA3-256.
-pub struct Sha3_256Context {
-    sponge: Sponge<SHA3_256_R_BYTES, SHA_PAD_BYTE>,
-}
-
-impl Sha3_256Context {
-    /// Start a new SHA3-256 hash computation.
-    pub const fn new() -> Self {
-        Self {
-            sponge: Sponge::new(),
+macro_rules! sha3_context {
+    ($name:ident, $algorithm:literal, $rate:expr, $output:expr) => {
+        #[doc = concat!("A context for incremental computation of ", $algorithm, ".")]
+        #[derive(Clone)]
+        pub struct $name {
+            sponge: Sponge<$rate, SHA_PAD_BYTE>,
         }
-    }
 
-    /// Add `bytes` to the ongoing hash computation.
-    pub fn update(&mut self, bytes: &[u8]) {
-        self.sponge.absorb(bytes);
-    }
+        impl $name {
+            #[doc = concat!("Start a new ", $algorithm, " hash computation.")]
+            pub const fn new() -> Self {
+                Self { sponge: Sponge::new() }
+            }
 
-    /// Complete the SHA3-256 computation, returning the hash output.
-    pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
-        let mut digest = [0u8; Self::OUTPUT_SZ];
-        self.sponge.finish_into(&mut digest);
-        digest
-    }
+            /// Add `bytes` to the ongoing hash computation.
+            pub fn update(&mut self, bytes: &[u8]) {
+                self.sponge.absorb(bytes);
+            }
 
-    /// The output size of SHA3-256.
-    pub const OUTPUT_SZ: usize = 32;
-}
+            #[doc = concat!("Complete the ", $algorithm, " computation, returning the hash output.")]
+            pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
+                let mut digest = [0u8; Self::OUTPUT_SZ];
+                self.sponge.finish_into(&mut digest);
+                digest
+            }
 
-/// A context for incremental computation of SHA3-512.
-pub struct Sha3_512Context {
-    sponge: Sponge<SHA3_512_R_BYTES, SHA_PAD_BYTE>,
-}
-
-impl Sha3_512Context {
-    /// Start a new SHA3-512 hash computation.
-    pub const fn new() -> Self {
-        Self {
-            sponge: Sponge::new(),
+            #[doc = concat!("The output size of ", $algorithm, ".")]
+            pub const OUTPUT_SZ: usize = $output;
         }
-    }
-
-    /// Add `bytes` to the ongoing hash computation.
-    pub fn update(&mut self, bytes: &[u8]) {
-        self.sponge.absorb(bytes);
-    }
-
-    /// Complete the SHA3-512 computation, returning the hash output.
-    pub fn finish(self) -> [u8; Self::OUTPUT_SZ] {
-        let mut digest = [0u8; Self::OUTPUT_SZ];
-        self.sponge.finish_into(&mut digest);
-        digest
-    }
-
-    /// The output size of SHA3-512.
-    pub const OUTPUT_SZ: usize = 64;
+    };
 }
+
+sha3_context!(Sha3_224Context, "SHA3-224", SHA3_224_R_BYTES, 28);
+sha3_context!(Sha3_256Context, "SHA3-256", SHA3_256_R_BYTES, 32);
+sha3_context!(Sha3_384Context, "SHA3-384", SHA3_384_R_BYTES, 48);
+sha3_context!(Sha3_512Context, "SHA3-512", SHA3_512_R_BYTES, 64);
 
 /// This is SHAKE128.
 ///
@@ -240,6 +219,7 @@ impl Shake256 {
 ///
 /// `s` is always owed a keccak-f before its next output, so squeezing
 /// never computes a permutation whose output goes unused.
+#[derive(Clone)]
 pub(crate) struct SqueezingSponge<const R: usize> {
     s: [u64; 25],
 }
@@ -406,6 +386,7 @@ impl SqueezingSponge4xShake128 {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct Sponge<const R: usize, const PAD: u8> {
     sponge: SqueezingSponge<R>,
     buffer: Blockwise<R>,
@@ -533,8 +514,10 @@ const R_ZEROES: [u8; SHAKE_128_R_BYTES] = [0; SHAKE_128_R_BYTES];
 pub(crate) const SHAKE_128_R_BYTES: usize = (1600 - 256) / 8;
 pub(crate) const SHAKE_256_R_BYTES: usize = (1600 - 512) / 8;
 
+pub(crate) const SHA3_224_R_BYTES: usize = (1600 - 448) / 8;
 pub(crate) const SHA3_256_R_BYTES: usize = (1600 - 512) / 8;
-const SHA3_512_R_BYTES: usize = (1600 - 1024) / 8;
+pub(crate) const SHA3_384_R_BYTES: usize = (1600 - 768) / 8;
+pub(crate) const SHA3_512_R_BYTES: usize = (1600 - 1024) / 8;
 
 /// This is 0b01_1 in keccak bit ordering.
 ///
@@ -578,6 +561,26 @@ mod tests {
     use super::*;
     use crate::test::*;
 
+    trait Sha3TestContext {
+        fn digest(message: &[u8]) -> Vec<u8>;
+    }
+
+    impl Sha3TestContext for Sha3_224Context {
+        fn digest(message: &[u8]) -> Vec<u8> {
+            let mut ctx = Self::new();
+            ctx.update(message);
+            ctx.finish().to_vec()
+        }
+    }
+
+    impl Sha3TestContext for Sha3_384Context {
+        fn digest(message: &[u8]) -> Vec<u8> {
+            let mut ctx = Self::new();
+            ctx.update(message);
+            ctx.finish().to_vec()
+        }
+    }
+
     #[test]
     fn wipe_clears_sponge_state() {
         let mut sponge = Shake128Sponge::new_for_message(&[b"secret"]);
@@ -596,6 +599,75 @@ mod tests {
         ctx.update(b"hello");
         assert_eq!(&ctx.finish(),
             b"\x75\xd5\x27\xc3\x68\xf2\xef\xe8\x48\xec\xf6\xb0\x73\xa3\x67\x67\x80\x08\x05\xe9\xee\xf2\xb1\x85\x7d\x5f\x98\x4f\x03\x6e\xb6\xdf\x89\x1d\x75\xf7\x2d\x9b\x15\x45\x18\xc1\xcd\x58\x83\x52\x86\xd1\xda\x9a\x38\xde\xba\x3d\xe9\x8b\x5a\x53\xe5\xed\x78\xa8\x49\x76");
+    }
+
+    #[test]
+    fn sha3_224_and_384_known_answers_and_clone_independence() {
+        let mut a = Sha3_224Context::new();
+        a.update(b"prefix");
+        let mut b = a.clone();
+        a.update(b" left");
+        b.update(b" right");
+        assert_eq!(a.finish().as_slice(), Sha3_224Context::digest(b"prefix left"));
+        assert_eq!(b.finish().as_slice(), Sha3_224Context::digest(b"prefix right"));
+
+        assert_eq!(hex::encode(Sha3_224Context::new().finish()), "6b4e03423667dbb73b6e15454f0eb1abd4597f9a1b078e3f5b5a6bc7");
+        assert_eq!(hex::encode(Sha3_384Context::new().finish()), "0c63a75b845e4f7d01107d852e4c2485c51a50aaaa94fc61995e71bbee983a2ac3713831264adb47fb6bd1e058d5f004");
+
+        let message: Vec<u8> = (0..SHA3_224_R_BYTES * 2 + 1).map(|i| (i * 13) as u8).collect();
+        let mut one_shot = Sha3_224Context::new();
+        one_shot.update(&message);
+        let expected = one_shot.finish();
+        let mut chunked = Sha3_224Context::new();
+        for part in message.chunks(17) {
+            chunked.update(part);
+        }
+        assert_eq!(chunked.finish(), expected);
+
+        let mut a = Sha3_384Context::new();
+        a.update(b"prefix");
+        let mut b = a.clone();
+        a.update(b" left");
+        b.update(b" right");
+        assert_eq!(a.finish().as_slice(), Sha3_384Context::digest(b"prefix left"));
+        assert_eq!(b.finish().as_slice(), Sha3_384Context::digest(b"prefix right"));
+
+        let message: Vec<u8> = (0..SHA3_384_R_BYTES * 2 + 1).map(|i| (i * 13) as u8).collect();
+        let mut one_shot = Sha3_384Context::new();
+        one_shot.update(&message);
+        let expected = one_shot.finish();
+        let mut chunked = Sha3_384Context::new();
+        for part in message.chunks(19) {
+            chunked.update(part);
+        }
+        assert_eq!(chunked.finish(), expected);
+    }
+
+    #[test]
+    fn sha3_256_and_512_clone_independence() {
+        let mut a = Sha3_256Context::new();
+        a.update(b"prefix");
+        let mut b = a.clone();
+        a.update(b" left");
+        b.update(b" right");
+        let mut expected = Sha3_256Context::new();
+        expected.update(b"prefix left");
+        assert_eq!(a.finish(), expected.finish());
+        let mut expected = Sha3_256Context::new();
+        expected.update(b"prefix right");
+        assert_eq!(b.finish(), expected.finish());
+
+        let mut a = Sha3_512Context::new();
+        a.update(b"prefix");
+        let mut b = a.clone();
+        a.update(b" left");
+        b.update(b" right");
+        let mut expected = Sha3_512Context::new();
+        expected.update(b"prefix left");
+        assert_eq!(a.finish(), expected.finish());
+        let mut expected = Sha3_512Context::new();
+        expected.update(b"prefix right");
+        assert_eq!(b.finish(), expected.finish());
     }
 
     #[test]
