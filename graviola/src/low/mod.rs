@@ -79,6 +79,7 @@ cfg_if::cfg_if! {
         pub(crate) use x86_64::bignum_eq::bignum_eq;
         pub(crate) use x86_64::bignum_inv_p256::bignum_inv_p256;
         pub(crate) use x86_64::bignum_inv_p384::bignum_inv_p384;
+        pub(crate) use x86_64::bignum_inv_p521::bignum_inv_p521;
         pub(crate) use x86_64::bignum_kmul_16_32::bignum_kmul_16_32;
         pub(crate) use x86_64::bignum_kmul_32_64::bignum_kmul_32_64;
         pub(crate) use x86_64::bignum_ksqr_16_32::bignum_ksqr_16_32;
@@ -95,6 +96,7 @@ cfg_if::cfg_if! {
         pub(crate) use x86_64::bignum_montmul::bignum_montmul;
         pub(crate) use x86_64::bignum_montmul_p256::bignum_montmul_p256;
         pub(crate) use x86_64::bignum_montmul_p384::bignum_montmul_p384;
+        pub(crate) use x86_64::bignum_mul_p521::bignum_mul_p521;
         pub(crate) use x86_64::bignum_montredc::bignum_montredc;
         pub(crate) use x86_64::bignum_montsqr::bignum_montsqr;
         pub(crate) use x86_64::bignum_montsqr_p256::bignum_montsqr_p256;
@@ -134,6 +136,7 @@ cfg_if::cfg_if! {
         pub(crate) use x86_64::p256_montjmixadd::p256_montjmixadd;
         pub(crate) use x86_64::p384_montjadd::p384_montjadd;
         pub(crate) use x86_64::p384_montjdouble::p384_montjdouble;
+        pub(crate) use x86_64::p521_jscalarmul::p521_jscalarmul;
         pub(crate) use x86_64::sha256_mux::sha256_compress_blocks;
         pub(crate) use x86_64::sha512_mux::sha512_compress_blocks;
         pub(crate) use x86_64::sha3_keccak_f1600_mux::{sha3_keccak_f1600, sha3_keccak2_f1600};
@@ -166,6 +169,7 @@ cfg_if::cfg_if! {
         pub(crate) use aarch64::bignum_eq::bignum_eq;
         pub(crate) use aarch64::bignum_inv_p256::bignum_inv_p256;
         pub(crate) use aarch64::bignum_inv_p384::bignum_inv_p384;
+        pub(crate) use aarch64::bignum_inv_p521::bignum_inv_p521;
         pub(crate) use aarch64::bignum_kmul_16_32::bignum_kmul_16_32;
         pub(crate) use aarch64::bignum_kmul_32_64::bignum_kmul_32_64;
         pub(crate) use aarch64::bignum_ksqr_16_32::bignum_ksqr_16_32;
@@ -182,6 +186,7 @@ cfg_if::cfg_if! {
         pub(crate) use aarch64::bignum_montmul::bignum_montmul;
         pub(crate) use aarch64::bignum_montmul_p256::bignum_montmul_p256;
         pub(crate) use aarch64::bignum_montmul_p384::bignum_montmul_p384;
+        pub(crate) use aarch64::bignum_mul_p521::bignum_mul_p521;
         pub(crate) use aarch64::bignum_montredc::bignum_montredc;
         pub(crate) use aarch64::bignum_montsqr::bignum_montsqr;
         pub(crate) use aarch64::bignum_montsqr_p256::bignum_montsqr_p256;
@@ -217,6 +222,7 @@ cfg_if::cfg_if! {
         pub(crate) use aarch64::p256_montjmixadd::p256_montjmixadd;
         pub(crate) use aarch64::p384_montjadd::p384_montjadd;
         pub(crate) use aarch64::p384_montjdouble::p384_montjdouble;
+        pub(crate) use aarch64::p521_jscalarmul::p521_jscalarmul;
         pub(crate) use aarch64::sha256::sha256_compress_blocks;
         pub(crate) use aarch64::sha3_keccak_f1600_mux::{sha3_keccak_f1600, sha3_keccak2_f1600};
         pub(crate) use aarch64::sha3_keccak4_f1600_mux::sha3_keccak4_f1600;

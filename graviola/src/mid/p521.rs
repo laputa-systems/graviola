@@ -86,6 +86,77 @@ impl Scalar {
     }
 }
 
+fn derive_public_key(private_key: &Scalar) -> Option<[u8; 133]> {
+    const BASE_POINT: [u64; 27] = [
+        0xf97e_7e31_c2e5_bd66,
+        0x3348_b3c1_856a_429b,
+        0xfe1d_c127_a2ff_a8de,
+        0xa14b_5e77_efe7_5928,
+        0xf828_af60_6b4d_3dba,
+        0x9c64_8139_053f_b521,
+        0x9e3e_cb66_2395_b442,
+        0x858e_06b7_0404_e9cd,
+        0x0000_0000_0000_00c6,
+        0x88be_9476_9fd1_6650,
+        0x353c_7086_a272_c240,
+        0xc550_b901_3fad_0761,
+        0x97ee_7299_5ef4_2640,
+        0x17af_bd17_273e_662c,
+        0x98f5_4449_579b_4468,
+        0x5c8a_5fb4_2c7d_1bd9,
+        0x3929_6a78_9a3b_c004,
+        0x0000_0000_0000_0118,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ];
+    let mut jacobian = [0u64; 27];
+    low::p521_jscalarmul(&mut jacobian, &private_key.0, &BASE_POINT);
+
+    let mut z = [0u64; 9];
+    z.copy_from_slice(&jacobian[18..]);
+    let mut public_key = [0u8; 133];
+    if low::bignum_eq(&z, &[0u64; 9]) {
+        low::zeroise(&mut z);
+        low::zeroise(&mut jacobian);
+        return None;
+    }
+
+    let mut z_inverse = [0u64; 9];
+    let mut z_inverse_squared = [0u64; 9];
+    let mut z_inverse_cubed = [0u64; 9];
+    let mut x = [0u64; 9];
+    let mut y = [0u64; 9];
+    low::bignum_inv_p521(&mut z_inverse, &z);
+    low::bignum_mul_p521(&mut z_inverse_squared, &z_inverse, &z_inverse);
+    low::bignum_mul_p521(&mut z_inverse_cubed, &z_inverse_squared, &z_inverse);
+    low::bignum_mul_p521(&mut x, &jacobian[..9].try_into().unwrap(), &z_inverse_squared);
+    low::bignum_mul_p521(&mut y, &jacobian[9..18].try_into().unwrap(), &z_inverse_cubed);
+
+    let mut encoded_x = util::u64x9_to_big_endian(&x);
+    let mut encoded_y = util::u64x9_to_big_endian(&y);
+    public_key[0] = 4;
+    public_key[1..67].copy_from_slice(&encoded_x[6..]);
+    public_key[67..].copy_from_slice(&encoded_y[6..]);
+
+    low::zeroise(&mut encoded_x);
+    low::zeroise(&mut encoded_y);
+    low::zeroise(&mut x);
+    low::zeroise(&mut y);
+    low::zeroise(&mut z_inverse_cubed);
+    low::zeroise(&mut z_inverse_squared);
+    low::zeroise(&mut z_inverse);
+    low::zeroise(&mut z);
+    low::zeroise(&mut jacobian);
+    Some(public_key)
+}
+
 impl Drop for Scalar {
     fn drop(&mut self) {
         low::zeroise(&mut self.0);
@@ -102,6 +173,7 @@ impl fmt::Debug for Scalar {
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+    use crate::high::asn1::{self, Type};
 
     const ORDER: [u64; 9] = [
         0xbb6f_b71e_9138_6409,
@@ -220,5 +292,50 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(nonce.as_bytes().as_slice(), expected);
+    }
+
+    #[test]
+    fn apk_p521_pkcs8_public_key_matches_spki() {
+        use aws_lc_rs::encoding::{AsDer, PublicKeyX509Der};
+        use aws_lc_rs::signature::{
+            ECDSA_P521_SHA512_ASN1_SIGNING, EcdsaKeyPair, KeyPair,
+        };
+
+        let pkcs8 = include_bytes!("testdata/apk-p521.pkcs8.der");
+        let key = crate::high::pkcs8::Key::decode(
+            pkcs8,
+            &asn1::oid::id_ecPublicKey,
+            Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+        )
+        .unwrap();
+        let sec1 = asn1::pkix::EcPrivateKey::from_bytes(key.private_key()).unwrap();
+        let private_key = Scalar::from_bytes_checked(sec1.privateKey.as_octets()).unwrap();
+        let actual = derive_public_key(&private_key).unwrap();
+        assert_eq!(actual[0], 4);
+        if let Some(embedded_point) = sec1.publicKey.inner() {
+            assert_eq!(actual.as_slice(), embedded_point.as_octets());
+        }
+
+        let expected_spki = include_bytes!("testdata/apk-p521.spki.der");
+        let expected = asn1::pkix::SubjectPublicKeyInfo::from_bytes(expected_spki).unwrap();
+        assert_eq!(actual.as_slice(), expected.subjectPublicKey.as_octets());
+
+        let mut actual_spki = [0u8; 200];
+        let spki = asn1::pkix::SubjectPublicKeyInfo {
+            algorithm: asn1::pkix::AlgorithmIdentifier {
+                algorithm: asn1::oid::id_ecPublicKey.clone(),
+                parameters: Some(asn1::Any::ObjectId(asn1::oid::secp521r1.clone())),
+            },
+            subjectPublicKey: asn1::BitString::new(&actual),
+        };
+        let actual_len = spki
+            .encode(&mut asn1::Encoder::new(&mut actual_spki))
+            .unwrap();
+        assert_eq!(&actual_spki[..actual_len], expected_spki);
+
+        let released = EcdsaKeyPair::from_pkcs8(&ECDSA_P521_SHA512_ASN1_SIGNING, pkcs8).unwrap();
+        assert_eq!(actual.as_slice(), released.public_key().as_ref());
+        let released_spki: PublicKeyX509Der<'_> = released.public_key().as_der().unwrap();
+        assert_eq!(expected_spki.as_slice(), released_spki.as_ref());
     }
 }
