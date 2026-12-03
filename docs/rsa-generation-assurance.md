@@ -15,12 +15,14 @@ inherently variable; the reviewer must define which observations are permitted
 and whether they expose information about accepted primes. A remote timing
 exploit has not been demonstrated here.
 
-For unequal factor widths, private operations select the wide-input reduction
-path using the factor's word width. Import validation and both private operation
-paths normalize the input to the public modulus width before choosing that path.
-The path and its work are fixed for a given key, but the factor word width can
-reveal information about an imported key. Review that observation for both
-signing and decryption before releasing the change.
+For unequal factor widths, private operations select the bounded reduction path
+using both factor word widths. They use Montgomery reduction only when the
+other factor fits the modulus radix; each caller establishes its input is less
+than the product of the factors. Import validation and both private operation
+paths normalize the input to the public modulus width. The path and its work
+are fixed for a given key, but the factor word widths can reveal information
+about an imported key. Review that observation for signing and decryption
+before releasing the change.
 
 Before product integration:
 

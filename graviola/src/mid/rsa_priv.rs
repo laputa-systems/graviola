@@ -118,7 +118,7 @@ impl RsaPrivateKey {
         // reduction path does not depend on the coefficient's encoding width.
         inverse_check.expand(&n);
         if !ep.reduce_even(&pm1).equals(&one) || !eq.reduce_even(&qm1).equals(&one)
-            || !inverse_check.reduce(&p, &p.montifier()).equals(&one) {
+            || !inverse_check.reduce_product_bounded(&p, &p.montifier(), &q).equals(&one) {
             return Err(Error::OutOfRange);
         }
         if !generate::validate_import_prime(&p, &mut super::rng::SystemRandom)?
@@ -239,9 +239,9 @@ impl RsaPrivateKey {
         if !low::ct::into_public(c.less_than(&self.public.n)) { return Err(Error::DecryptFailed); }
         let mut fixed: SecretRsaPosIntD = c.clone().into();
         fixed.expand(&self.public.n);
-        let cmp: SecretRsaPosIntModP = fixed.reduce(&self.p, &self.p_montifier).into();
+        let cmp: SecretRsaPosIntModP = fixed.reduce_product_bounded(&self.p, &self.p_montifier, &self.q).into();
         let m1: SecretRsaPosIntModP = cmp.mod_exp(&self.dp, &self.p, &self.p_montifier, self.p0).into();
-        let cmq: SecretRsaPosIntModP = fixed.reduce(&self.q, &self.q_montifier).into();
+        let cmq: SecretRsaPosIntModP = fixed.reduce_product_bounded(&self.q, &self.q_montifier, &self.p).into();
         let mut m2: SecretRsaPosIntModP = cmq.mod_exp(&self.dq, &self.q, &self.q_montifier, self.q0).into();
         // q < p, so m2 < p. Match p's word width for the CRT subtraction.
         m2.expand(&self.p);
@@ -275,9 +275,9 @@ impl RsaPrivateKey {
         // width of p or q rather than pq.)
         let mut fixed = c.clone();
         fixed.expand(&self.public.n);
-        let cmp = fixed.reduce(&self.p, &self.p_montifier);
+        let cmp = fixed.reduce_product_bounded(&self.p, &self.p_montifier, &self.q);
         let m_1 = cmp.mod_exp(&self.dp, &self.p, &self.p_montifier, self.p0);
-        let cmq = fixed.reduce(&self.q, &self.q_montifier);
+        let cmq = fixed.reduce_product_bounded(&self.q, &self.q_montifier, &self.p);
         let mut m_2 = cmq.mod_exp(&self.dq, &self.q, &self.q_montifier, self.q0);
         // q < p, so m_2 < p. Match p's word width for the CRT subtraction.
         m_2.expand(&self.p);
@@ -347,7 +347,7 @@ impl Drop for RsaComponentsBuffer {
 
 impl Default for RsaComponentsBuffer {
     fn default() -> Self {
-        Self([0u8; 4619])
+        Self([0u8; Self::LEN])
     }
 }
 

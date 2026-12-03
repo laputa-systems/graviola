@@ -551,20 +551,22 @@ impl<const N: usize> PosInt<N> {
         tmp
     }
 
-    /// Reduce `self` mod `n`.
+    /// Reduce `self` mod `n`, given `self < n * other`.
     ///
     /// `n` must be odd.
     /// `n_montifier` is `n.montifier()`.
     #[must_use]
-    pub(crate) fn reduce<const M: usize>(
+    pub(crate) fn reduce_product_bounded<const M: usize>(
         &self,
         n: &PosInt<M>,
         n_montifier: &PosInt<M>,
+        other: &PosInt<M>,
     ) -> PosInt<M> {
         assert!(M < N);
-        // Montgomery reduction requires the input to fit within twice the
-        // modulus word width. Unequal RSA factors can exceed that width.
-        if self.used > 2 * n.used {
+        // x < n * other <= n * R only when other fits the n-word radix R.
+        // The factor widths are fixed for a key. The alternative handles
+        // larger or unbalanced other factors without a secret-value check.
+        if other.used > n.used {
             return self.reduce_even(n);
         }
         // do this by montgomery reduction (leaving one inverse-M term) then multiply out M
@@ -1020,7 +1022,19 @@ mod tests {
         let value = PosInt::<4>::from_bytes(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x12, 0xd6, 0x87]).unwrap();
         let modulus = PosInt::<2>::from_bytes(&[0x80, 0, 0, 0, 0, 0, 0, 5]).unwrap();
         let expected = PosInt::<2>::from_bytes(&[0x12, 0xd6, 0xeb]).unwrap();
-        assert!(value.reduce(&modulus, &modulus.montifier()).pub_equals(&expected));
+        let other = PosInt::<2>::from_bytes(&[0xff; 16]).unwrap();
+        assert!(value.reduce_product_bounded(&modulus, &modulus.montifier(), &other).pub_equals(&expected));
+    }
+
+    #[test]
+    fn reduce_two_word_input_with_larger_other_factor() {
+        // Input fits two modulus words but exceeds modulus times its radix.
+        // (2^127 + 1234567) mod (2^62 + 5), computed independently.
+        let value = PosInt::<4>::from_bytes(&[0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x12, 0xd6, 0x87]).unwrap();
+        let modulus = PosInt::<2>::from_bytes(&[0x40, 0, 0, 0, 0, 0, 0, 5]).unwrap();
+        let other = PosInt::<2>::from_bytes(&[0xff; 16]).unwrap();
+        let expected = PosInt::<2>::from_bytes(&[0x12, 0xd7, 0x4f]).unwrap();
+        assert!(value.reduce_product_bounded(&modulus, &modulus.montifier(), &other).pub_equals(&expected));
     }
 
     #[test]
