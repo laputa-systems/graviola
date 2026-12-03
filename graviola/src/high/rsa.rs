@@ -949,7 +949,11 @@ impl WideSigningKey {
     /// Encode the private key as PKCS#1 DER into `output`.
     pub fn to_pkcs1_der<'a>(&self, output: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
-        self.0.encode_unvalidated(output)
+        let len = match self.0.encode_unvalidated(output) {
+            Ok(encoded) => encoded.len(),
+            Err(error) => { zeroise(output); return Err(error); }
+        };
+        Ok(&output[..len])
     }
 
     /// Encode the private key as PKCS#8 DER into `output`.
@@ -958,7 +962,11 @@ impl WideSigningKey {
         let len = self.0.public.modulus_bytes.checked_mul(8).and_then(|n| n.checked_add(128)).ok_or(Error::OutOfRange)?;
         let mut inner = WideSecretBytes(wide_bytes(len)?);
         let encoded = self.0.encode_unvalidated(&mut inner.0)?;
-        pkcs8::Key::construct(encoded, None, asn1::oid::rsaEncryption.clone(), Some(asn1::Any::Null(asn1::Null))).encode(output)
+        let len = match pkcs8::Key::construct(encoded, None, asn1::oid::rsaEncryption.clone(), Some(asn1::Any::Null(asn1::Null))).encode(output) {
+            Ok(encoded) => encoded.len(),
+            Err(error) => { zeroise(output); return Err(error); }
+        };
+        Ok(&output[..len])
     }
 
     /// Construct the matching public key, returning an allocation error if it cannot be copied.
@@ -1471,6 +1479,12 @@ mod tests {
     fn request_sized_signing_api_roundtrip() {
         let key = WideSigningKey::generate_with_parameters(2049, 3).unwrap();
         let public = key.try_public_key().unwrap();
+        let mut too_short = [0xa5u8; 32];
+        assert!(key.to_pkcs1_der(&mut too_short).is_err());
+        assert!(too_short.iter().all(|&byte| byte == 0));
+        too_short.fill(0xa5);
+        assert!(key.to_pkcs8_der(&mut too_short).is_err());
+        assert!(too_short.iter().all(|&byte| byte == 0));
         let mut signature = [0u8; 257];
         key.sign_pkcs1_sha256(&mut signature, b"request-sized key").unwrap();
         public.verify_pkcs1_sha256(&signature, b"request-sized key").unwrap();
