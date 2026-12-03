@@ -39,20 +39,6 @@ impl KeySize {
         }
     }
 
-    fn private_prime_size_bits(&self) -> usize {
-        self.public_modulus_size_bits() / 2
-    }
-
-    fn miller_rabin_rounds(&self) -> usize {
-        // refer to Table B.1.
-        match self {
-            Self::Rsa2048 => 5,
-            Self::Rsa3072 => 4,
-            Self::Rsa4096 => 4,
-            // nb. not included in FIPS186-5.
-            Self::Rsa6144 | Self::Rsa8192 => 4,
-        }
-    }
 }
 
 impl TryFrom<usize> for KeySize {
@@ -76,9 +62,21 @@ pub(super) fn generate_key(
     candidate_random: &mut dyn RandomSource,
     checks_random: &mut dyn RandomSource,
 ) -> Result<super::RsaPrivateKey, Error> {
+    generate_key_with_parameters(size.public_modulus_size_bits(), PUBLIC_EXPONENT, candidate_random, checks_random)
+}
+
+pub(super) fn generate_key_with_parameters(
+    bits: usize,
+    exponent: u32,
+    candidate_random: &mut dyn RandomSource,
+    checks_random: &mut dyn RandomSource,
+) -> Result<super::RsaPrivateKey, Error> {
+    if !(2048..=8192).contains(&bits) || exponent < 3 || exponent & 1 == 0 {
+        return Err(Error::OutOfRange);
+    }
     loop {
-        let p = random_prime(size, candidate_random, checks_random)?;
-        let q = random_prime(size, candidate_random, checks_random)?;
+        let p = random_prime(bits.div_ceil(2), candidate_random, checks_random)?;
+        let q = random_prime(bits / 2, candidate_random, checks_random)?;
 
         if p.equals(&q) {
             // for the set of `RsaSizes` supported here, choosing p == q
@@ -90,7 +88,7 @@ pub(super) fn generate_key(
         let (p, q) = if q.less_than(&p) { (p, q) } else { (q, p) };
 
         let n: super::RsaPosIntModN = PosInt::mul(&p, &q);
-        let e = PosInt::word(PUBLIC_EXPONENT.into());
+        let e = PosInt::word(exponent.into());
 
         let one = PosInt::one();
         let p_1: super::RsaPosIntModP = p.sub(&one);
@@ -100,10 +98,7 @@ pub(super) fn generate_key(
         let d = match e.invert_vartime(&phi) {
             Some(d) => d,
             None => {
-                // That means e is not coprime with phi; because e is prime, that means
-                // phi has a factor of e -- p or q are 1 mod e.
-                //
-                // We throw away both primes and start again.
+                // e and phi are not coprime; discard both primes and retry.
                 continue;
             }
         };
@@ -112,7 +107,7 @@ pub(super) fn generate_key(
         let dp = d.reduce_even(&p_1);
         let dq = d.reduce_even(&q_1);
 
-        return super::RsaPrivateKey::new(p, q, d, dp, dq, iqmp, n, PUBLIC_EXPONENT);
+        return super::RsaPrivateKey::new(p, q, d, dp, dq, iqmp, n, exponent);
     }
 }
 
@@ -120,12 +115,12 @@ pub(super) fn generate_key(
 const PUBLIC_EXPONENT: u32 = 0x10001;
 
 fn random_prime(
-    size: KeySize,
+    bits: usize,
     candidate_random: &mut dyn RandomSource,
     checks_random: &mut dyn RandomSource,
 ) -> Result<super::RsaPosIntModP, Error> {
     loop {
-        match random_prime_one(size, candidate_random, checks_random) {
+        match random_prime_one(bits, candidate_random, checks_random) {
             Ok(Some(candidate)) => return Ok(candidate),
             Ok(None) => continue,
             Err(err) => return Err(err),
@@ -134,35 +129,28 @@ fn random_prime(
 }
 
 fn random_prime_one(
-    size: KeySize,
+    bits: usize,
     candidate_random: &mut dyn RandomSource,
     checks_random: &mut dyn RandomSource,
 ) -> Result<Option<super::RsaPosIntModP>, Error> {
-    let bytes = size.private_prime_size_bits() / 8;
+    let bytes = bits.div_ceil(8);
     let mut buffer = [0u8; super::MAX_PRIVATE_MODULUS_BYTES];
-    candidate_random.fill(&mut buffer[..bytes])?;
-
-    // set top two bits to ensure the product of two primes, n, is the right size.
-    buffer[0] |= 0b1100_0000;
-
-    // set bottom bit: an even number (of given `size`) is never prime
-    buffer[bytes - 1] |= 0b0000_0001;
-
-    let candidate = PosInt::from_bytes(&buffer[..bytes])?;
-
-    if is_prime(&candidate, size, checks_random)? {
-        // this is the one we'll use, so it becomes sensitive on return.
-        zeroise(&mut buffer[..bytes]);
-
-        Ok(Some(candidate))
-    } else {
-        Ok(None)
-    }
+    let result = (|| {
+        candidate_random.fill(&mut buffer[..bytes])?;
+        let unused = bytes * 8 - bits;
+        buffer[0] &= u8::MAX >> unused;
+        buffer[0] |= 0b1100_0000 >> unused;
+        if unused == 7 { buffer[1] |= 0x80; }
+        buffer[bytes - 1] |= 1;
+        let candidate = PosInt::from_bytes(&buffer[..bytes])?;
+        if is_prime(&candidate, checks_random)? { Ok(Some(candidate)) } else { Ok(None) }
+    })();
+    zeroise(&mut buffer[..bytes]);
+    result
 }
 
 fn is_prime(
     candidate: &MaxPosInt,
-    size: KeySize,
     rng: &mut dyn RandomSource,
 ) -> Result<bool, Error> {
     let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
@@ -171,7 +159,8 @@ fn is_prime(
         return Ok(false);
     }
 
-    miller_rabin(candidate, size.miller_rabin_rounds() + 1, rng)
+    // Use at least the existing 2048-bit setting for all supported sizes.
+    miller_rabin(candidate, 6, rng)
 }
 
 pub(super) fn validate_import_prime(candidate: &MaxPosInt, rng: &mut dyn RandomSource) -> Result<bool, Error> {
@@ -435,6 +424,25 @@ mod tests {
     }
 
     #[test]
+    fn parameter_boundaries_and_entropy_errors() {
+        for (bits, e) in [(2047, 65537), (8193, 65537), (2048, 0), (2048, 1), (2048, 2), (2048, u32::MAX - 1)] {
+            assert_eq!(generate_key_with_parameters(bits, e, &mut SystemRandom, &mut SystemRandom).err(), Some(Error::OutOfRange));
+        }
+        assert_eq!(generate_key_with_parameters(2049, 3, &mut SliceRandomSource(&[]), &mut SystemRandom).err(), Some(Error::RngFailed));
+        assert_eq!(generate_key_with_parameters(2049, 65539, &mut SystemRandom, &mut SliceRandomSource(&[])).err(), Some(Error::RngFailed));
+    }
+
+    #[test]
+    fn arbitrary_modulus_and_exponent_roundtrip() {
+        for (bits, exponent) in [(2048, 3), (2049, 65539), (2054, u32::MAX)] {
+            let key = generate_key_with_parameters(bits, exponent, &mut SystemRandom, &mut SystemRandom).unwrap();
+            let public = key.public_key();
+            assert_eq!(public.n.len_bits(), bits);
+            assert_eq!(public.e, exponent);
+        }
+    }
+
+    #[test]
     fn test_p_q_equal() {
         // get one prime from this test vector and duplicate it.
         let mut bytes = read_hex_from_file(include_str!(
@@ -480,13 +488,23 @@ mod tests {
     }
 
     #[test]
+    fn non_coprime_exponent_discards_primes_and_propagates_rng_failure() {
+        // Both fixture primes are 1 mod 3, so e=3 cannot invert modulo phi.
+        let bytes = read_hex_from_file(include_str!("../../testdata/rsa.phi-not-coprime-e.2048.txt"));
+        let mut candidates = SliceRandomSource(&bytes);
+        assert_eq!(
+            generate_key_with_parameters(2048, 3, &mut candidates, &mut SystemRandom).err(),
+            Some(Error::RngFailed),
+        );
+    }
+
+    #[test]
     fn test_valid_primes() {
         for line in read_hex_lines_from_file(include_str!("../../testdata/valid-primes.txt")) {
             let candidate = PosInt::from_bytes(&line).unwrap();
             assert_eq!(
                 is_prime(
                     &candidate,
-                    KeySize::Rsa2048,
                     &mut HmacDrbg::<Sha256>::new(b"", b"", b"")
                 ),
                 Ok(true)
@@ -501,7 +519,6 @@ mod tests {
             assert_eq!(
                 is_prime(
                     &candidate,
-                    KeySize::Rsa2048,
                     &mut HmacDrbg::<Sha256>::new(b"", b"", b"")
                 ),
                 Ok(false)

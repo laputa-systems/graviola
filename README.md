@@ -129,7 +129,7 @@ The private operation is always followed by the public operation to verify the r
 Only RSA signing and verification are provided.  Our policy on RSA encryption is:
 "These are not made. They should never be made. We will not make them. We will not help make them."
 
-RSA key generation is supported for five fixed key sizes between 2048-8192-bits.
+RSA key generation supports modulus sizes from 2048 to 8192 bits and odd public exponents of at least 3.
 All generated keys have e = 0x10001.  Unlike other private key operations in Graviola,
 RSA key generation is currently not side-channel safe.  Avoid doing it in untrusted multi-tenant or
 physical environments.

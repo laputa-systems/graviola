@@ -165,7 +165,11 @@ impl VerifyingKey {
         let actual_m = &mut actual_m[..self.0.modulus_len_bytes()];
         pkcs1::encode_pkcs1_sig(actual_m, digest_info, hash);
 
-        match actual_m == m_bytes {
+        let k = actual_m.len();
+        if m_bytes.len() < k || m_bytes[..m_bytes.len() - k].iter().any(|&b| b != 0) {
+            return Err(Error::BadSignature);
+        }
+        match actual_m == &m_bytes[m_bytes.len() - k..] {
             true => Ok(()),
             false => Err(Error::BadSignature),
         }
@@ -186,6 +190,9 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha256(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        if self.0.n.len_bits() % 64 != 0 {
+            return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha256, hash::Sha256::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
+        }
         self._verify_pss::<hash::Sha256>(signature, message)
     }
 
@@ -204,6 +211,9 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha384(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        if self.0.n.len_bits() % 64 != 0 {
+            return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha384, hash::Sha384::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
+        }
         self._verify_pss::<hash::Sha384>(signature, message)
     }
 
@@ -222,6 +232,9 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha512(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        if self.0.n.len_bits() % 64 != 0 {
+            return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha512, hash::Sha512::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
+        }
         self._verify_pss::<hash::Sha512>(signature, message)
     }
 
@@ -281,6 +294,17 @@ impl SigningKey {
         let _entry = Entry::new_secret();
         rsa_priv::RsaPrivateKey::generate(size, &mut SystemRandom, &mut SystemRandom)
             .map(SigningKey)
+    }
+
+    /// Generate a key with a 2048 to 8192 bit modulus and an odd exponent of at least 3.
+    ///
+    /// The time required is unbounded. As with [`Self::generate`], this operation is
+    /// not side-channel safe; avoid untrusted multi-tenant or physical environments.
+    pub fn generate_with_parameters(bits: usize, exponent: u32) -> Result<Self, Error> {
+        let _entry = Entry::new_secret();
+        rsa_priv::RsaPrivateKey::generate_with_parameters(
+            bits, exponent, &mut SystemRandom, &mut SystemRandom,
+        ).map(SigningKey)
     }
 
     /// Decodes an RSA signing key from PKCS#1 DER format.
@@ -481,6 +505,9 @@ impl SigningKey {
         message: &[u8],
     ) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
+        if self.0.public_key().n.len_bits() % 64 != 0 {
+            return self.sign_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha256, hash::Sha256::hash(message).as_ref(), super::rsa_prehashed::PssSignSalt::Digest, signature);
+        }
         self._sign_pss::<hash::Sha256>(signature, message)
     }
 
@@ -502,6 +529,9 @@ impl SigningKey {
         message: &[u8],
     ) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
+        if self.0.public_key().n.len_bits() % 64 != 0 {
+            return self.sign_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha384, hash::Sha384::hash(message).as_ref(), super::rsa_prehashed::PssSignSalt::Digest, signature);
+        }
         self._sign_pss::<hash::Sha384>(signature, message)
     }
 
@@ -523,6 +553,9 @@ impl SigningKey {
         message: &[u8],
     ) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
+        if self.0.public_key().n.len_bits() % 64 != 0 {
+            return self.sign_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha512, hash::Sha512::hash(message).as_ref(), super::rsa_prehashed::PssSignSalt::Digest, signature);
+        }
         self._sign_pss::<hash::Sha512>(signature, message)
     }
 
@@ -542,7 +575,16 @@ impl SigningKey {
 
         let m = PosInt::from_bytes(m)?;
         let c = self.0.private_op(&m).map_err(|_| Error::BadSignature)?;
-        c.to_bytes(signature)
+        let mut bytes = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES];
+        let bytes = c.to_bytes(&mut bytes)?;
+        let k = self.0.modulus_len_bytes();
+        let take = bytes.len().min(k);
+        if bytes[..bytes.len() - take].iter().any(|&b| b != 0) {
+            return Err(Error::BadSignature);
+        }
+        signature[..k - take].fill(0);
+        signature[k - take..k].copy_from_slice(&bytes[bytes.len() - take..]);
+        Ok(&signature[..k])
     }
 
     fn _sign_pss<'a, H: Hash>(
@@ -703,6 +745,29 @@ mod tests {
         let mut buffer = [0u8; SigningKey::MAX_PKCS1_BUFFER_LEN];
         let encoded = decoded.to_pkcs8_der(&mut buffer).unwrap();
         assert_eq!(encoded, pkcs8_der);
+    }
+
+    #[test]
+    fn generated_odd_size_key_roundtrips_and_signs() {
+        let key = SigningKey::generate_with_parameters(2049, 65539).unwrap();
+        let mut encoded = [0; SigningKey::MAX_PKCS1_BUFFER_LEN];
+        let der = key.to_pkcs1_der(&mut encoded).unwrap();
+        let reparsed = SigningKey::from_pkcs1_der(der).unwrap();
+        let oaep = crate::high::oaep::OaepPrivateKey::from_pkcs1_der(der).unwrap();
+        let params = crate::high::oaep::OaepParameters {
+            digest: crate::high::oaep::OaepDigest::Sha256,
+            mgf1_digest: crate::high::oaep::OaepDigest::Sha256,
+        };
+        for _ in 0..16 {
+        let mut ciphertext = [0; 1024];
+        let ciphertext = oaep.public_key().encrypt(b"rsa generation", b"", params, &mut ciphertext).unwrap();
+        let mut plaintext = [0; 1024];
+        assert_eq!(oaep.decrypt(ciphertext, b"", params, &mut plaintext).unwrap(), b"rsa generation");
+        }
+        let mut signature = [0; 1024];
+        let sig = reparsed.sign_pkcs1_sha256(&mut signature, b"rsa generation").unwrap();
+        reparsed.public_key().verify_pkcs1_sha256(sig, b"rsa generation").unwrap();
+        check_all_algs(&mut signature, &reparsed, &reparsed.public_key());
     }
 
     #[test]

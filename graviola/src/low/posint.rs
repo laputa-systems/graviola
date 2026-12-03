@@ -562,6 +562,11 @@ impl<const N: usize> PosInt<N> {
         n_montifier: &PosInt<M>,
     ) -> PosInt<M> {
         assert!(M < N);
+        // Montgomery reduction requires the input to fit within twice the
+        // modulus word width. Unequal RSA factors can exceed that width.
+        if self.used > 2 * n.used {
+            return self.reduce_even(n);
+        }
         // do this by montgomery reduction (leaving one inverse-M term) then multiply out M
         self.mont_redc(n).to_montgomery(n_montifier, n)
     }
@@ -1007,6 +1012,15 @@ mod tests {
         assert!(p.pub_equals(&expected));
         assert!(expected.push_word(0).is_ok());
         assert!(p.pub_equals(&expected));
+    }
+
+    #[test]
+    fn reduce_input_wider_than_twice_modulus() {
+        // (2^128 + 1234567) mod (2^63 + 5), computed independently.
+        let value = PosInt::<4>::from_bytes(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x12, 0xd6, 0x87]).unwrap();
+        let modulus = PosInt::<2>::from_bytes(&[0x80, 0, 0, 0, 0, 0, 0, 5]).unwrap();
+        let expected = PosInt::<2>::from_bytes(&[0x12, 0xd6, 0xeb]).unwrap();
+        assert!(value.reduce(&modulus, &modulus.montifier()).pub_equals(&expected));
     }
 
     #[test]
