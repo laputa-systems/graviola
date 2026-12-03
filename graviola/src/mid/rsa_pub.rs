@@ -22,11 +22,20 @@ pub(crate) struct RsaPublicKey {
 
 impl RsaPublicKey {
     pub(crate) fn new(n: RsaPosInt, e: u32) -> Result<Self, Error> {
+        Self::new_with_minimum(n, e, MIN_PUBLIC_MODULUS_BYTES)
+    }
+
+    pub(crate) fn new_legacy(n: RsaPosInt, e: u32) -> Result<Self, Error> {
+        Self::new_with_minimum(n, e, 1)
+    }
+
+    fn new_with_minimum(n: RsaPosInt, e: u32, minimum: usize) -> Result<Self, Error> {
         let n_len = n.len_bytes();
-        if n.is_even()
-            || !(MIN_PUBLIC_MODULUS_BYTES..=MAX_PUBLIC_MODULUS_BYTES).contains(&n_len)
+        if n.is_even() || n.len_bits() < 2
+            || !(minimum..=MAX_PUBLIC_MODULUS_BYTES).contains(&n_len)
             || e < 3
             || e & 1 == 0
+            || !RsaPosInt::word(u64::from(e)).less_than(&n)
         {
             return Err(Error::OutOfRange);
         }

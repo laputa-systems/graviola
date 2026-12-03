@@ -168,7 +168,7 @@ impl SigningKey {
     pub fn sign_pkcs1_message<'a>(&self, message: &[u8], out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
         let k = self.0.public_key().modulus_len_bytes();
-        if message.len() > k.saturating_sub(11) || out.len() < k { return Err(Error::WrongLength); }
+        if k < 11 || message.len() > k - 11 || out.len() < k { return Err(Error::WrongLength); }
         let mut encoded = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         encoded.0[1] = 1;
         let delimiter = k - message.len() - 1;
@@ -183,7 +183,9 @@ impl SigningKey {
         validate_hash(digest, hash)?;
         let public = self.0.public_key();
         let k = public.modulus_len_bytes();
-        if out.len() < k { return Err(Error::WrongLength); }
+        if out.len() < k || k < digest.digest_info().len() + hash.len() + 11 {
+            return Err(Error::WrongLength);
+        }
         let mut em = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         pkcs1::encode_pkcs1_sig(&mut em.0[..k], digest.digest_info(), hash);
         self.sign_encoded(&em.0[..k], k, out)
@@ -244,7 +246,7 @@ impl VerifyingKey {
             return Ok(&out[..message.len()]);
         }
         let k = self.standard()?.modulus_len_bytes();
-        if signature.is_empty() || signature.len() > k { return Err(Error::BadSignature); }
+        if k < 11 || signature.is_empty() || signature.len() > k { return Err(Error::BadSignature); }
         let mut normalized = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         normalized.0[k - signature.len()..k].copy_from_slice(signature);
         let mut encoded = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
@@ -275,6 +277,7 @@ impl VerifyingKey {
             return if low::ct_equal(&actual, &expected) { Ok(()) } else { Err(Error::BadSignature) };
         }
         let k = self.standard()?.modulus_len_bytes();
+        if k < digest.digest_info().len() + hash.len() + 11 { return Err(Error::BadSignature); }
         let mut actual = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         self.decode_signature(signature, k, &mut actual.0)?;
         let mut expected = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);

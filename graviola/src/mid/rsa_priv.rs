@@ -49,15 +49,24 @@ impl RsaPrivateKey {
         n: RsaPosIntModN,
         e: u32,
     ) -> Result<Self, Error> {
+        Self::new_with_legacy(p, q, d, dp, dq, iqmp, n, e, false)
+    }
+
+    fn new_with_legacy(
+        p: RsaPosIntModP, q: RsaPosIntModP, d: RsaPosIntD,
+        dp: RsaPosIntModP, dq: RsaPosIntModP, iqmp: RsaPosIntModP,
+        n: RsaPosIntModN, e: u32, legacy: bool,
+    ) -> Result<Self, Error> {
         let p_len = p.len_bytes();
+        let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
         if p.is_even()
             || q.is_even()
-            || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&p_len)
+            || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&p_len)
         {
             return Err(Error::OutOfRange);
         }
 
-        let public = RsaPublicKey::new(n, e)?;
+        let public = if legacy { RsaPublicKey::new_legacy(n, e)? } else { RsaPublicKey::new(n, e)? };
         let p_montifier: SecretRsaPosIntModP = p.montifier().into();
         let q_montifier = q.montifier().into();
         let iqmp_mont = iqmp.to_montgomery(&p_montifier, &p).into();
@@ -97,10 +106,12 @@ impl RsaPrivateKey {
         mut iqmp: RsaPosIntModP,
         n: RsaPosIntModN,
         e: u32,
+        legacy: bool,
     ) -> Result<Self, Error> {
+        let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
         if p.is_even() || q.is_even() || p.equals(&q)
-            || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&p.len_bytes())
-            || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&q.len_bytes())
+            || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&p.len_bytes())
+            || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&q.len_bytes())
             || e < 3 || e & 1 == 0 {
             return Err(Error::OutOfRange);
         }
@@ -137,7 +148,7 @@ impl RsaPrivateKey {
         } else {
             InputOrder::Canonical
         };
-        let mut key = Self::new(p, q, d, dp, dq, iqmp, n, e)?;
+        let mut key = Self::new_with_legacy(p, q, d, dp, dq, iqmp, n, e, legacy)?;
         key.input_order = input_order;
         Ok(key)
     }

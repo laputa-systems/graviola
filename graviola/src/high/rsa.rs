@@ -671,6 +671,10 @@ impl VerifyingKey {
     /// [RFC8017](https://datatracker.ietf.org/doc/html/rfc8017#appendix-A.1.1)
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn from_pkcs1_der(bytes: &[u8]) -> Result<Self, Error> {
+        Self::from_pkcs1_der_with_legacy(bytes, false)
+    }
+
+    pub(super) fn from_pkcs1_der_with_legacy(bytes: &[u8], legacy: bool) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         let decoded = pkix::RSAPublicKey::from_bytes(bytes).map_err(Error::Asn1Error)?;
 
@@ -691,20 +695,25 @@ impl VerifyingKey {
             .map_err(Error::Asn1Error)?;
         let e = e.try_into().map_err(|_| Error::OutOfRange)?;
 
-        let pub_key = rsa_pub::RsaPublicKey::new(n, e)?;
+        let pub_key = if legacy { rsa_pub::RsaPublicKey::new_legacy(n, e)? }
+                      else { rsa_pub::RsaPublicKey::new(n, e)? };
 
         Ok(Self(PublicKey::Standard(pub_key)))
     }
 
     /// Decode an RSA `SubjectPublicKeyInfo` DER value.
     pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
+        Self::from_spki_der_with_legacy(bytes, false)
+    }
+
+    pub(super) fn from_spki_der_with_legacy(bytes: &[u8], legacy: bool) -> Result<Self, Error> {
         let _entry = Entry::new_public();
         let decoded = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
         if decoded.algorithm.algorithm != asn1::oid::rsaEncryption
             || !matches!(decoded.algorithm.parameters, None | Some(asn1::Any::Null(asn1::Null))) {
             return Err(KeyFormatError::MismatchedSpkiAlgorithm.into());
         }
-        Self::from_pkcs1_der(decoded.subjectPublicKey.as_octets())
+        Self::from_pkcs1_der_with_legacy(decoded.subjectPublicKey.as_octets(), legacy)
     }
 
     /// Encodes this RSA verification key in SubjectPublicKeyInfo DER format.
@@ -830,7 +839,8 @@ impl VerifyingKey {
             return if crate::low::ct_equal(&actual, &expected) { Ok(()) } else { Err(Error::BadSignature) };
         }
         // RFC8017 8.2.2 step 1: the signature must be exactly `k` octets.
-        if signature.len() != self.standard()?.modulus_len_bytes() {
+        if signature.len() != self.standard()?.modulus_len_bytes()
+            || self.standard()?.modulus_len_bytes() < digest_info.len() + hash.len() + 11 {
             return Err(Error::BadSignature);
         }
         let c = PosInt::from_bytes(signature).map_err(|_| Error::BadSignature)?;
@@ -1172,6 +1182,10 @@ impl SigningKey {
     /// [RFC8017](https://datatracker.ietf.org/doc/html/rfc8017#appendix-A.1.2)
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn from_pkcs1_der(bytes: &[u8]) -> Result<Self, Error> {
+        Self::from_pkcs1_der_with_legacy(bytes, false)
+    }
+
+    pub(super) fn from_pkcs1_der_with_legacy(bytes: &[u8], legacy: bool) -> Result<Self, Error> {
         let _entry = Entry::new_secret();
         let decoded = pkix::RSAPrivateKey::from_bytes(bytes).map_err(Error::Asn1Error)?;
 
@@ -1199,7 +1213,7 @@ impl SigningKey {
         let dq = PosInt::from_bytes(decoded.exponent2.as_ref())?;
         let iqmp = PosInt::from_bytes(decoded.coefficient.as_ref())?;
 
-        let priv_key = rsa_priv::RsaPrivateKey::import(p, q, d, dp, dq, iqmp, n, e)?;
+        let priv_key = rsa_priv::RsaPrivateKey::import(p, q, d, dp, dq, iqmp, n, e, legacy)?;
         Ok(Self(priv_key))
     }
 
@@ -1267,6 +1281,10 @@ impl SigningKey {
     ///
     /// `privateKeyAlgorithm` inside this encoding must be `rsaEncryption`.
     pub fn from_pkcs8_der(bytes: &[u8]) -> Result<Self, Error> {
+        Self::from_pkcs8_der_with_legacy(bytes, false)
+    }
+
+    pub(super) fn from_pkcs8_der_with_legacy(bytes: &[u8], legacy: bool) -> Result<Self, Error> {
         let _entry = Entry::new_secret();
         pkcs8::Key::decode(
             bytes,
@@ -1274,7 +1292,7 @@ impl SigningKey {
             Some(asn1::Any::Null(asn1::Null)),
         )
         .or_else(|_| pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, None))
-        .and_then(|k| Self::from_pkcs1_der(k.private_key()))
+        .and_then(|k| Self::from_pkcs1_der_with_legacy(k.private_key(), legacy))
     }
 
     /// Returns the matching public key.
@@ -1424,7 +1442,8 @@ impl SigningKey {
         digest_info: &[u8],
         hash: &[u8],
     ) -> Result<&'a [u8], Error> {
-        if signature.len() < self.0.modulus_len_bytes() {
+        if signature.len() < self.0.modulus_len_bytes()
+            || self.0.modulus_len_bytes() < digest_info.len() + hash.len() + 11 {
             return Err(Error::OutOfRange);
         }
 
@@ -1456,6 +1475,9 @@ impl SigningKey {
         }
 
         let hash = H::hash(message);
+        if self.0.modulus_len_bytes() < 2 * hash.as_ref().len() + 2 {
+            return Err(Error::OutOfRange);
+        }
 
         let mut m = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES];
         let m = &mut m[..self.0.modulus_len_bytes()];

@@ -859,10 +859,11 @@ impl<const N: usize> PosInt<N> {
     pub(crate) fn sub_mod(&self, b: &Self, p: &Self) -> Self {
         let mut r = Self::zero();
         r.used = p.used;
+        // The assembly reads a full modulus-width slice for both operands.
         low::bignum_modsub(
             r.as_mut_words(),
-            self.as_words(),
-            b.as_words(),
+            self.as_words_with_len_of(p),
+            b.as_words_with_len_of(p),
             p.as_words(),
         );
         r

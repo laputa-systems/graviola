@@ -146,6 +146,16 @@ impl OaepPublicKey {
         VerifyingKey::from_spki_der(der).map(Self)
     }
 
+    /// Parse an existing PKCS#1 public key without the default minimum size.
+    pub fn from_pkcs1_der_legacy(der: &[u8]) -> Result<Self, Error> {
+        VerifyingKey::from_pkcs1_der_with_legacy(der, true).map(Self)
+    }
+
+    /// Parse an existing SPKI public key without the default minimum size.
+    pub fn from_spki_der_legacy(der: &[u8]) -> Result<Self, Error> {
+        VerifyingKey::from_spki_der_with_legacy(der, true).map(Self)
+    }
+
     /// Encode the public key as PKCS#1 DER.
     pub fn to_pkcs1_der<'a>(&self, out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         self.0.to_pkcs1_der(out)
@@ -239,6 +249,16 @@ impl OaepPrivateKey {
     /// Parse a PKCS#8 DER private key.
     pub fn from_pkcs8_der(der: &[u8]) -> Result<Self, Error> {
         SigningKey::from_pkcs8_der(der).map(Self)
+    }
+
+    /// Parse an existing PKCS#1 private key without the default minimum size.
+    pub fn from_pkcs1_der_legacy(der: &[u8]) -> Result<Self, Error> {
+        SigningKey::from_pkcs1_der_with_legacy(der, true).map(Self)
+    }
+
+    /// Parse an existing PKCS#8 private key without the default minimum size.
+    pub fn from_pkcs8_der_legacy(der: &[u8]) -> Result<Self, Error> {
+        SigningKey::from_pkcs8_der_with_legacy(der, true).map(Self)
     }
 
     /// Encode the private key as PKCS#1 DER.
