@@ -961,6 +961,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn montgomery_arithmetic_above_rsa_8192_width() {
+        // n = 2^8255 + 1 and x = n - 1, so x² mod n = 1.
+        let mut bytes = [0u8; 1032];
+        bytes[0] = 0x80;
+        bytes[1031] = 1;
+        let modulus = PosInt::<129>::from_bytes(&bytes).unwrap();
+        bytes[1031] = 0;
+        let value = PosInt::<129>::from_bytes(&bytes).unwrap();
+        let montifier = modulus.montifier();
+        let n0 = modulus.mont_neg_inverse();
+        let mont = value.to_montgomery(&montifier, &modulus);
+        let result = mont.mont_mul(&mont, &modulus, n0).from_montgomery(&modulus);
+        assert!(result.pub_equals(&PosInt::<129>::one()));
+    }
+
+    #[test]
     fn from_bytes() {
         // no bytes -> zero
         assert!(
