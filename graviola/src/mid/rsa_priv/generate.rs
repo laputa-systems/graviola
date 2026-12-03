@@ -164,6 +164,21 @@ fn is_prime(
 }
 
 pub(super) fn validate_import_prime(candidate: &MaxPosInt, rng: &mut dyn RandomSource) -> Result<bool, Error> {
+    // A candidate can itself be a divisor of the screening product. Decide
+    // small values exactly, including 3, for which Miller–Rabin has no base.
+    if candidate.len_bits() <= 10 {
+        let mut encoded = [0u8; super::MAX_PRIVATE_MODULUS_BYTES];
+        let bytes = candidate.to_bytes(&mut encoded)?;
+        let value = bytes.iter().fold(0u16, |n, &byte| (n << 8) | u16::from(byte));
+        zeroise(&mut encoded);
+        if value < 3 || value.is_multiple_of(2) { return Ok(false); }
+        let mut divisor = 3;
+        while divisor <= value / divisor {
+            if value.is_multiple_of(divisor) { return Ok(false); }
+            divisor += 2;
+        }
+        return Ok(true);
+    }
     let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
     if !candidate.is_coprime(&small_primes) { return Ok(false); }
     miller_rabin(candidate, 64, rng)
@@ -518,6 +533,17 @@ mod tests {
             generate_key_with_parameters(2048, 3, &mut candidates, &mut SystemRandom).err(),
             Some(Error::RngFailed),
         );
+    }
+
+    #[test]
+    fn import_validates_small_primes_and_preserves_random_witnesses() {
+        for (value, expected) in [(1, false), (3, true), (5, true), (9, false),
+                                  (251, true), (255, false), (743, true), (1021, true), (1023, false)] {
+            let candidate = PosInt::word(value);
+            assert_eq!(validate_import_prime(&candidate, &mut SliceRandomSource(&[])), Ok(expected));
+        }
+        let candidate = PosInt::word(1031);
+        assert_eq!(validate_import_prime(&candidate, &mut SliceRandomSource(&[])), Err(Error::RngFailed));
     }
 
     #[test]

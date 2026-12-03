@@ -58,9 +58,11 @@ impl RsaPrivateKey {
         n: RsaPosIntModN, e: RsaPosIntModN, legacy: bool,
     ) -> Result<Self, Error> {
         let p_len = p.len_bytes();
-        let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
+        let minimum = if legacy { 1 } else { MIN_PRIVATE_MODULUS_BYTES };
         if p.is_even()
             || q.is_even()
+            || p.less_than(&RsaPosIntModP::word(3))
+            || q.less_than(&RsaPosIntModP::word(3))
             || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&p_len)
         {
             return Err(Error::OutOfRange);
@@ -108,8 +110,9 @@ impl RsaPrivateKey {
         e: RsaPosIntModN,
         legacy: bool,
     ) -> Result<Self, Error> {
-        let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
+        let minimum = if legacy { 1 } else { MIN_PRIVATE_MODULUS_BYTES };
         if p.is_even() || q.is_even() || p.equals(&q)
+            || p.less_than(&RsaPosIntModP::word(3)) || q.less_than(&RsaPosIntModP::word(3))
             || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&p.len_bytes())
             || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&q.len_bytes())
             || e.is_even() || e.less_than(&RsaPosIntModN::word(3)) || !e.less_than(&n)
