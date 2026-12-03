@@ -28,21 +28,30 @@ pub(crate) struct RsaPrivateKey {
 
 impl RsaPrivateKey {
     pub(crate) fn new(
-        p: RsaPosIntModP,
-        q: RsaPosIntModP,
+        mut p: RsaPosIntModP,
+        mut q: RsaPosIntModP,
         d: RsaPosIntD,
-        dp: RsaPosIntModP,
-        dq: RsaPosIntModP,
-        iqmp: RsaPosIntModP,
+        mut dp: RsaPosIntModP,
+        mut dq: RsaPosIntModP,
+        mut iqmp: RsaPosIntModP,
         n: RsaPosIntModN,
         e: u32,
     ) -> Result<Self, Error> {
+        let swapped = p.less_than(&q);
+        if swapped {
+            core::mem::swap(&mut p, &mut q);
+            core::mem::swap(&mut dp, &mut dq);
+        }
+
         let p_len = p.len_bytes();
         if p.is_even()
             || q.is_even()
             || !(MIN_PRIVATE_MODULUS_BYTES..=MAX_PRIVATE_MODULUS_BYTES).contains(&p_len)
         {
             return Err(Error::OutOfRange);
+        }
+        if swapped {
+            iqmp = q.mod_inverse(&p);
         }
 
         let public = RsaPublicKey::new(n, e)?;
