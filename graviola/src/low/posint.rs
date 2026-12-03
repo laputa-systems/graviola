@@ -977,6 +977,24 @@ mod tests {
     }
 
     #[test]
+    fn unbalanced_crt_reduction_above_rsa_8192_width() {
+        // For positive factors p and q, (p*q - 1) mod p is p - 1.
+        // The wider q also exercises the non-Montgomery reduction path.
+        let mut p_bytes = [0u8; 512];
+        p_bytes[0] = 0x80;
+        p_bytes[511] = 1;
+        let p = PosInt::<65>::from_bytes(&p_bytes).unwrap();
+        let mut q_bytes = [0u8; 520];
+        q_bytes[0] = 0x80;
+        q_bytes[519] = 3;
+        let q = PosInt::<65>::from_bytes(&q_bytes).unwrap();
+        let product: PosInt<130> = PosInt::mul(&p, &q);
+        let input = product.sub(&PosInt::<130>::one());
+        let actual = input.reduce_product_bounded(&p, &p.montifier(), &q);
+        assert!(actual.pub_equals(&p.sub(&PosInt::<65>::one())));
+    }
+
+    #[test]
     fn from_bytes() {
         // no bytes -> zero
         assert!(
