@@ -12,5 +12,6 @@ pub mod hmac;
 pub(super) mod hmac_drbg;
 pub(super) mod pkcs1;
 pub(super) mod pkcs8;
+pub(super) mod prime;
 pub(super) mod rsa;
 pub(super) mod util;

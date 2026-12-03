@@ -172,6 +172,11 @@ pub mod hashing {
     pub use super::mid::sha3;
 }
 
+/// Probabilistic primality checks of public integers.
+pub mod prime {
+    pub use crate::high::prime::{check, PrimeCheckError};
+}
+
 /// Authenticated encryption.
 pub mod aead {
     pub use super::mid::aes_gcm::AesGcm;
