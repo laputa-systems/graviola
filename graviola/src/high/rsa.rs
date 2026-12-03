@@ -307,6 +307,19 @@ impl WideScratch {
     fn probable_prime(&self, rounds: usize, rng: &mut dyn RandomSource) -> Result<bool, Error> {
         let words = self.0.len();
         if rounds == 0 || self.0.first().is_none_or(|word| word & 1 == 0) { return Err(Error::OutOfRange); }
+        // Small primes can divide the screening product themselves. Decide
+        // this bounded range exactly before screening and Miller–Rabin, which
+        // has no suitable witness when the candidate is 3.
+        if crate::low::bignum_bitsize(&self.0) <= 10 {
+            let value = self.0[0];
+            if value < 3 { return Ok(false); }
+            let mut divisor = 3;
+            while divisor <= value / divisor {
+                if value.is_multiple_of(divisor) { return Ok(false); }
+                divisor += 2;
+            }
+            return Ok(true);
+        }
         if rsa_priv::small_prime_product().len() > words.checked_mul(8).ok_or(Error::OutOfRange)? {
             return Err(Error::OutOfRange);
         }
@@ -489,8 +502,6 @@ impl WidePrivateComponents {
         let mut one = WideScratch::zero(words)?;
         one.0[0] = 1;
         if self.p.0[0] & 1 == 0 || self.q.0[0] & 1 == 0
-            || crate::low::bignum_bitsize(&self.p.0).div_ceil(8) < 128
-            || crate::low::bignum_bitsize(&self.q.0).div_ceil(8) < 128
             || crate::low::bignum_cmp_lt(&one.0, &self.p.0) == 0
             || crate::low::bignum_cmp_lt(&one.0, &self.q.0) == 0
             || crate::low::bignum_eq(&self.p.0, &self.q.0)
@@ -1612,6 +1623,58 @@ mod tests {
         let pkcs8 = key.to_pkcs8_der(&mut pkcs8).unwrap();
         let parsed = pkcs8::Key::decode(pkcs8, &asn1::oid::rsaEncryption, Some(asn1::Any::Null(asn1::Null))).unwrap();
         assert_eq!(parsed.private_key(), stock);
+    }
+
+    #[test]
+    fn wide_import_accepts_unbalanced_prime_factors_in_both_orders() {
+        // Derived from the public Node test fixtures rsa8192.unbalanced.jwk.json
+        // and rsa-legacy-keys.json (1024-bit entry), with e = 65537.
+        for der in [
+            include_bytes!("../../tests/fixtures/512.pkcs1.der").as_slice(),
+            include_bytes!("../../tests/fixtures/512-swapped.pkcs1.der").as_slice(),
+            include_bytes!("../../tests/fixtures/tiny.pkcs1.der").as_slice(),
+            include_bytes!("../../tests/fixtures/tiny-swapped.pkcs1.der").as_slice(),
+            include_bytes!("../../tests/fixtures/mr-boundary.pkcs1.der").as_slice(),
+            include_bytes!("../../tests/fixtures/mr-boundary-swapped.pkcs1.der").as_slice(),
+        ] {
+            let key = WideSigningKey::from_pkcs1_der(der).unwrap();
+            let public = key.try_public_key().unwrap();
+            let mut output = vec![0u8; key.modulus_len_bytes()];
+            let signature = key.sign_pkcs1_sha256(&mut output, b"unequal factors").unwrap();
+            public.verify_pkcs1_sha256(signature, b"unequal factors").unwrap();
+            let decoded = pkix::RSAPrivateKey::from_bytes(der).unwrap();
+            let mut components = WidePrivateComponents::decode_unvalidated(&decoded).unwrap();
+            components.dp.0[0] ^= 2;
+            assert!(!components.crt_consistent().unwrap());
+            components.dp.0[0] ^= 2;
+            components.d.0[0] ^= 2;
+            output.fill(0xa5);
+            assert_eq!(components.private_op_unvalidated(&[42], &mut output), Err(Error::DecryptFailed));
+            assert!(output.iter().all(|&byte| byte == 0xa5));
+        }
+    }
+
+    #[test]
+    fn wide_import_checks_primality_after_consistent_crt() {
+        // Composite p = 3 * the public 4097-bit fixture prime; all CRT
+        // relationships are internally consistent for (p - 1) * (q - 1).
+        let der = include_bytes!("../../tests/fixtures/composite.pkcs1.der");
+        let decoded = pkix::RSAPrivateKey::from_bytes(der).unwrap();
+        let components = WidePrivateComponents::decode_unvalidated(&decoded).unwrap();
+        assert!(components.crt_consistent().unwrap());
+        assert!(!components.validate(&mut SystemRandom).unwrap());
+        assert!(matches!(WideSigningKey::from_pkcs1_der(der), Err(Error::OutOfRange)));
+    }
+
+    #[test]
+    fn wide_small_primes_are_decided_exactly() {
+        for (value, expected) in [(1, false), (3, true), (5, true), (9, false),
+                                  (15, false), (743, true), (1021, true), (1023, false)] {
+            let candidate = WideScratch::word(16, value).unwrap();
+            assert_eq!(candidate.probable_prime(64, &mut crate::mid::rng::SliceRandomSource(&[])), Ok(expected));
+        }
+        let candidate = WideScratch::word(16, 1031).unwrap();
+        assert_eq!(candidate.probable_prime(64, &mut crate::mid::rng::SliceRandomSource(&[])), Err(Error::RngFailed));
     }
 
     #[test]
