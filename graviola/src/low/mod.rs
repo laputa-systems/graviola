@@ -37,7 +37,7 @@ pub(crate) use generic::ct_equal::ct_equal;
 pub(crate) use generic::poly1305;
 pub(crate) use generic::sha3::KECCAK_RC;
 pub(crate) use generic::zeroise::{zeroise, zeroise_value};
-pub(crate) use posint::{PosInt, SecretPosInt};
+pub(crate) use posint::{PosInt, SecretPosInt, SecretWords};
 
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]

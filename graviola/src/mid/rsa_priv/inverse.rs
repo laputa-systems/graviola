@@ -1,23 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
-use crate::{Error, low};
-
-struct SecretWords(Vec<u64>);
-
-impl SecretWords {
-    fn zeroed(len: usize) -> Result<Self, Error> {
-        let mut words = Vec::new();
-        words.try_reserve_exact(len).map_err(|_| Error::OutOfRange)?;
-        words.resize(len, 0);
-        Ok(Self(words))
-    }
-}
-
-impl Drop for SecretWords {
-    fn drop(&mut self) {
-        low::zeroise(&mut self.0);
-    }
-}
+use crate::{Error, low::{self, SecretWords}};
 
 pub(crate) fn invert_public_exponent(
     exponent: u32,

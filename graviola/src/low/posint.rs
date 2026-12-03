@@ -6,6 +6,28 @@ use core::ops::{Deref, DerefMut};
 use crate::Error;
 use crate::low;
 
+pub(crate) struct SecretWords(pub(crate) Vec<u64>);
+
+impl SecretWords {
+    pub(crate) fn zeroed(len: usize) -> Result<Self, Error> {
+        let mut words = Self::with_capacity(len)?;
+        words.0.resize(len, 0);
+        Ok(words)
+    }
+
+    fn with_capacity(len: usize) -> Result<Self, Error> {
+        let mut words = Vec::new();
+        words.try_reserve_exact(len).map_err(|_| Error::OutOfRange)?;
+        Ok(Self(words))
+    }
+}
+
+impl Drop for SecretWords {
+    fn drop(&mut self) {
+        low::zeroise(&mut self.0);
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct PosInt<const N: usize> {
     words: [u64; N],
@@ -189,6 +211,12 @@ impl<const N: usize> PosInt<N> {
         let result = low::bignum_coprime(self.as_words(), other.as_words(), &mut tmp);
         low::zeroise(&mut tmp);
         result
+    }
+
+    pub(crate) fn try_is_coprime(&self, other: &Self) -> Result<bool, Error> {
+        let len = N.checked_mul(2).ok_or(Error::OutOfRange)?;
+        let mut tmp = SecretWords::zeroed(len)?;
+        Ok(low::bignum_coprime(self.as_words(), other.as_words(), &mut tmp.0))
     }
 
     /// Returns the multiplicative inverse of `self` mod `m`.
@@ -638,6 +666,18 @@ impl<const N: usize> PosInt<N> {
     /// This is done in a side-channel-free way, with respect to the values of `self`, `e`,
     /// `n` and `n_0`.  The instruction trace depends only on `e.used` and `n.used`.
     pub(crate) fn mont_exp(&self, one_mont: Self, e: &Self, n: &Self, n_0: u64) -> Self {
+        let mut table = Vec::with_capacity(n.used * 16);
+        self.mont_exp_with_table(one_mont, e, n, n_0, &mut table)
+    }
+
+    pub(crate) fn try_mont_exp(&self, one_mont: Self, e: &Self, n: &Self, n_0: u64) -> Result<Self, Error> {
+        if self.used != n.used || one_mont.used != n.used { return Err(Error::WrongLength); }
+        let capacity = n.used.checked_mul(16).ok_or(Error::OutOfRange)?;
+        let mut table = SecretWords::with_capacity(capacity)?;
+        Ok(self.mont_exp_with_table(one_mont, e, n, n_0, &mut table.0))
+    }
+
+    fn mont_exp_with_table(&self, one_mont: Self, e: &Self, n: &Self, n_0: u64, table: &mut Vec<u64>) -> Self {
         let mut accum = one_mont;
 
         // our window size is 4 bits, so precompute a table of 2**4 multiples of self
@@ -647,8 +687,6 @@ impl<const N: usize> PosInt<N> {
         //
         // put this on the heap, so only n.used * 16 entries are needed (rather than
         // N * 16, which is not possible to express with half-finished const generics)
-
-        let mut table = Vec::with_capacity(n.used * 16);
 
         // 0: identity in montgomery domain
         table.extend_from_slice(accum.as_words());
@@ -743,7 +781,7 @@ impl<const N: usize> PosInt<N> {
             }
         }
 
-        low::zeroise(&mut table);
+        low::zeroise(table);
         accum
     }
 
@@ -764,6 +802,15 @@ impl<const N: usize> PosInt<N> {
         );
         low::zeroise(&mut temp);
         r
+    }
+
+    pub(crate) fn try_mod_inverse(&self, n: &Self) -> Result<Self, Error> {
+        let mut r = Self::zero();
+        r.used = n.used;
+        let len = N.checked_mul(3).ok_or(Error::OutOfRange)?;
+        let mut temp = SecretWords::zeroed(len)?;
+        low::bignum_modinv(r.as_mut_words(), self.as_words_with_len_of(n), n.as_words(), &mut temp.0);
+        Ok(r)
     }
 
     /// Computes `self` mod `m`, where m` may be even.
@@ -981,6 +1028,23 @@ fn trim_leading_zeroes(mut bytes: &[u8]) -> &[u8] {
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fallible_generation_scratch_preserves_arithmetic_and_checks_capacity() {
+        assert!(matches!(SecretWords::zeroed(usize::MAX), Err(Error::OutOfRange)));
+        assert!(matches!(SecretWords::with_capacity(usize::MAX), Err(Error::OutOfRange)));
+        let n = PosInt::<2>::word(17);
+        let x = PosInt::<2>::word(5);
+        assert_eq!(x.try_is_coprime(&n), Ok(true));
+        assert!(x.try_mod_inverse(&n).unwrap().equals(&PosInt::word(7)));
+        let montifier = n.montifier();
+        let n0 = n.mont_neg_inverse();
+        let base = x.to_montgomery(&montifier, &n);
+        let one = n.fixed_one().mont_mul(&montifier, &n, n0);
+        let actual = base.try_mont_exp(one, &PosInt::word(3), &n, n0).unwrap().from_montgomery(&n);
+        assert!(actual.equals(&PosInt::word(6)));
+        assert!(matches!(x.try_mont_exp(PosInt::zero(), &PosInt::one(), &n, n0), Err(Error::WrongLength)));
+    }
 
     #[test]
     fn montgomery_arithmetic_above_rsa_8192_width() {

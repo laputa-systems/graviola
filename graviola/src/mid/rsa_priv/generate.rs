@@ -99,7 +99,7 @@ pub(super) fn generate_key_with_parameters(
             continue;
         }
 
-        let iqmp = q.mod_inverse(&p);
+        let iqmp = q.try_mod_inverse(&p)?;
         let dp = d.reduce_even(&p_1);
         let dq = d.reduce_even(&q_1);
 
@@ -156,7 +156,7 @@ fn is_prime(
 ) -> Result<bool, Error> {
     let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
 
-    if !candidate.is_coprime(&small_primes) {
+    if !candidate.try_is_coprime(&small_primes)? {
         return Ok(false);
     }
 
@@ -180,7 +180,7 @@ pub(super) fn validate_import_prime(candidate: &MaxPosInt, rng: &mut dyn RandomS
         return Ok(true);
     }
     let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
-    if !candidate.is_coprime(&small_primes) { return Ok(false); }
+    if !candidate.try_is_coprime(&small_primes)? { return Ok(false); }
     miller_rabin(candidate, 64, rng)
 }
 
@@ -212,7 +212,7 @@ fn miller_rabin(w: &MaxPosInt, rounds: usize, rng: &mut dyn RandomSource) -> Res
         let b = b?;
 
         // Steps 4.2-4.6 inclusive.
-        match mr.check_base(&b) {
+        match mr.check_base(&b)? {
             MillerRabinResult::UnsuitableBase => continue,
             MillerRabinResult::PossiblyPrime => {}
             MillerRabinResult::Composite => {
@@ -267,23 +267,23 @@ impl<'a> MillerRabinParams<'a> {
         }
     }
 
-    fn check_base(&self, b: &MaxPosInt) -> MillerRabinResult {
+    fn check_base(&self, b: &MaxPosInt) -> Result<MillerRabinResult, Error> {
         // 4.2. If ((b <= 1) or (b >= w - 1)), then go to step 4.1.
         if b.len_bits() <= 1 || !b.less_than(&self.w1) {
-            return MillerRabinResult::UnsuitableBase;
+            return Ok(MillerRabinResult::UnsuitableBase);
         }
 
         // 4.3. z = b ^ m mod w.
-        let mut z = b.to_montgomery(&self.w_montifier, self.w).mont_exp(
+        let mut z = b.to_montgomery(&self.w_montifier, self.w).try_mont_exp(
             self.mont_one.clone(),
             &self.m,
             self.w,
             self.w_0,
-        );
+        )?;
 
         // 4.4. If ((z = 1) or (z = w − 1)), then go to step 4.7.
         if z.equals(&self.mont_one) || z.equals(&self.mont_w1) {
-            return MillerRabinResult::PossiblyPrime;
+            return Ok(MillerRabinResult::PossiblyPrime);
         }
 
         // 4.5. For j = 1 to a − 1 do.
@@ -293,17 +293,17 @@ impl<'a> MillerRabinParams<'a> {
 
             // 4.5.2. If (z = w − 1), then go to step 4.7.
             if z.equals(&self.mont_w1) {
-                return MillerRabinResult::PossiblyPrime;
+                return Ok(MillerRabinResult::PossiblyPrime);
             }
 
             // 4.5.3 If (z = 1), then go to step 4.6.
             if z.equals(&self.mont_one) {
-                return MillerRabinResult::Composite;
+                return Ok(MillerRabinResult::Composite);
             }
         }
 
         // 4.6. Return COMPOSITE.
-        MillerRabinResult::Composite
+        Ok(MillerRabinResult::Composite)
     }
 }
 
