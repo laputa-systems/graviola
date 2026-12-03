@@ -460,7 +460,7 @@ mod tests {
             let key = generate_key_with_parameters(bits, exponent, &mut SystemRandom, &mut SystemRandom).unwrap();
             let public = key.public_key();
             assert_eq!(public.n.len_bits(), bits);
-            assert_eq!(public.e, exponent);
+            assert!(public.e.equals(&crate::low::PosInt::word(exponent.into())));
         }
     }
 

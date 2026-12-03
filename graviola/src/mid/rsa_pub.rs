@@ -13,7 +13,7 @@ pub(crate) fn positive_exponent_bytes(exponent: u32) -> [u8; 5] {
 #[derive(Clone, Debug)]
 pub(crate) struct RsaPublicKey {
     pub(crate) n: RsaPosInt,
-    pub(crate) e: u32,
+    pub(crate) e: RsaPosInt,
 
     montifier: RsaPosInt,
     one: RsaPosInt,
@@ -22,20 +22,16 @@ pub(crate) struct RsaPublicKey {
 
 impl RsaPublicKey {
     pub(crate) fn new(n: RsaPosInt, e: u32) -> Result<Self, Error> {
-        Self::new_with_minimum(n, e, MIN_PUBLIC_MODULUS_BYTES)
+        Self::new_import(n, RsaPosInt::word(e.into()), false)
     }
 
-    pub(crate) fn new_legacy(n: RsaPosInt, e: u32) -> Result<Self, Error> {
-        Self::new_with_minimum(n, e, 1)
-    }
-
-    fn new_with_minimum(n: RsaPosInt, e: u32, minimum: usize) -> Result<Self, Error> {
+    pub(crate) fn new_import(n: RsaPosInt, e: RsaPosInt, legacy: bool) -> Result<Self, Error> {
+        let minimum = if legacy { 1 } else { MIN_PUBLIC_MODULUS_BYTES };
         let n_len = n.len_bytes();
         if n.is_even() || n.len_bits() < 2
             || !(minimum..=MAX_PUBLIC_MODULUS_BYTES).contains(&n_len)
-            || e < 3
-            || e & 1 == 0
-            || !RsaPosInt::word(u64::from(e)).less_than(&n)
+            || e.is_even() || e.less_than(&RsaPosInt::word(3))
+            || !e.less_than(&n) || (!legacy && e.len_bits() > 32)
         {
             return Err(Error::OutOfRange);
         }
@@ -87,21 +83,17 @@ impl RsaPublicKey {
         // accumulator is 1 * 1 in montgomery domain, ie, just M
         let mut accum: SecretRsaPosInt = self.one.clone().into();
 
+        let mut encoded = [0u8; MAX_PUBLIC_MODULUS_BYTES];
+        let bytes = self.e.to_bytes(&mut encoded).expect("validated exponent width");
         let mut first = true;
-        for bit in (0..self.e.ilog2() + 1).rev() {
-            let tmp = if first {
-                // avoid pointless squaring of multiplicative identity
-                first = false;
-                accum
-            } else {
-                accum.mont_sqr(&self.n, self.n0).into()
-            };
-
-            let mask = 1 << bit;
-            if self.e & mask == mask {
-                accum = tmp.mont_mul(&c_mont, &self.n, self.n0).into();
-            } else {
-                accum = tmp;
+        for byte in bytes {
+            for bit in (0..8).rev() {
+                let set = byte & (1 << bit) != 0;
+                if first && !set { continue; }
+                let tmp = if first { first = false; accum } else {
+                    accum.mont_sqr(&self.n, self.n0).into()
+                };
+                accum = if set { tmp.mont_mul(&c_mont, &self.n, self.n0).into() } else { tmp };
             }
         }
 

@@ -49,13 +49,13 @@ impl RsaPrivateKey {
         n: RsaPosIntModN,
         e: u32,
     ) -> Result<Self, Error> {
-        Self::new_with_legacy(p, q, d, dp, dq, iqmp, n, e, false)
+        Self::new_with_legacy(p, q, d, dp, dq, iqmp, n, RsaPosIntModN::word(e.into()), false)
     }
 
     fn new_with_legacy(
         p: RsaPosIntModP, q: RsaPosIntModP, d: RsaPosIntD,
         dp: RsaPosIntModP, dq: RsaPosIntModP, iqmp: RsaPosIntModP,
-        n: RsaPosIntModN, e: u32, legacy: bool,
+        n: RsaPosIntModN, e: RsaPosIntModN, legacy: bool,
     ) -> Result<Self, Error> {
         let p_len = p.len_bytes();
         let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
@@ -66,7 +66,7 @@ impl RsaPrivateKey {
             return Err(Error::OutOfRange);
         }
 
-        let public = if legacy { RsaPublicKey::new_legacy(n, e)? } else { RsaPublicKey::new(n, e)? };
+        let public = RsaPublicKey::new_import(n, e, legacy)?;
         let p_montifier: SecretRsaPosIntModP = p.montifier().into();
         let q_montifier = q.montifier().into();
         let iqmp_mont = iqmp.to_montgomery(&p_montifier, &p).into();
@@ -105,14 +105,15 @@ impl RsaPrivateKey {
         mut dq: RsaPosIntModP,
         mut iqmp: RsaPosIntModP,
         n: RsaPosIntModN,
-        e: u32,
+        e: RsaPosIntModN,
         legacy: bool,
     ) -> Result<Self, Error> {
         let minimum = if legacy { 2 } else { MIN_PRIVATE_MODULUS_BYTES };
         if p.is_even() || q.is_even() || p.equals(&q)
             || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&p.len_bytes())
             || !(minimum..=MAX_PRIVATE_MODULUS_BYTES).contains(&q.len_bytes())
-            || e < 3 || e & 1 == 0 {
+            || e.is_even() || e.less_than(&RsaPosIntModN::word(3)) || !e.less_than(&n)
+            || (!legacy && e.len_bits() > 32) {
             return Err(Error::OutOfRange);
         }
         let product: RsaPosIntModN = low::PosInt::mul(&p, &q);
@@ -124,12 +125,9 @@ impl RsaPrivateKey {
             || !d.reduce_even(&pm1).equals(&dp) || !d.reduce_even(&qm1).equals(&dq) {
             return Err(Error::OutOfRange);
         }
-        let exponent = RsaPosIntModP::word(e.into());
-        let ep: RsaPosIntD = low::PosInt::mul(&dp, &exponent);
-        let eq: RsaPosIntD = low::PosInt::mul(&dq, &exponent);
+        let ep: RsaPosIntD = low::PosInt::mul(&dp, &e.reduce_even(&pm1));
+        let eq: RsaPosIntD = low::PosInt::mul(&dq, &e.reduce_even(&qm1));
         let mut inverse_check: RsaPosIntD = low::PosInt::mul(&q, &iqmp);
-        // q * iqmp < q * p == n. Use the public modulus width so the
-        // reduction path does not depend on the coefficient's encoding width.
         inverse_check.expand(&n);
         if !ep.reduce_even(&pm1).equals(&one) || !eq.reduce_even(&qm1).equals(&one)
             || !inverse_check.reduce_product_bounded(&p, &p.montifier(), &q).equals(&one) {
@@ -183,7 +181,7 @@ impl RsaPrivateKey {
         buffer: &'a mut RsaComponentsBuffer,
     ) -> Result<RsaComponents<'a>, Error> {
         let (public_modulus, buffer) = buffer.0.split_at_mut(MAX_PUBLIC_MODULUS_BYTES + 1);
-        let (public_exponent, buffer) = buffer.split_at_mut(5);
+        let (public_exponent, buffer) = buffer.split_at_mut(MAX_PUBLIC_MODULUS_BYTES + 1);
         let (p, buffer) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
         let (q, buffer) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
         let (d, buffer) = buffer.split_at_mut(MAX_PUBLIC_MODULUS_BYTES + 1);
@@ -192,7 +190,7 @@ impl RsaPrivateKey {
         let (iqmp, _) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
 
         let public_modulus = self.public.n.to_bytes_asn1(public_modulus)?;
-        public_exponent.copy_from_slice(&super::rsa_pub::positive_exponent_bytes(self.public.e));
+        let public_exponent = self.public.e.to_bytes_asn1(public_exponent)?;
 
         let (key_p, key_q, key_dp, key_dq, key_iqmp) = match &self.input_order {
             InputOrder::Canonical => (&self.p, &self.q, &self.dp, &self.dq, &self.iqmp),
@@ -348,7 +346,7 @@ impl RsaComponentsBuffer {
         // public modulus and private exponent
         (MAX_PUBLIC_MODULUS_BYTES + 1) * 2 +
             // public exponent
-            5 +
+            (MAX_PUBLIC_MODULUS_BYTES + 1) +
             // private moduli and crt components
             (MAX_PRIVATE_MODULUS_BYTES + 1) * 5;
 }

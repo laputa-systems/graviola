@@ -761,7 +761,7 @@ impl<const N: usize> PosInt<N> {
         // First, observe that any value of M-1 words cannot change
         // when reduced by m (M := |m|).  So we can copy these top words
         // in directly.
-        let limit = r.used.saturating_sub(1);
+        let limit = r.used.saturating_sub(1).min(self.used);
         let i = self.used.saturating_sub(limit);
         r.words[..limit].copy_from_slice(&self.words[i..self.used]);
 

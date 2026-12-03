@@ -35,7 +35,7 @@ pub struct VerifyingKey(pub(super) PublicKey);
 #[cfg(any(test, feature = "experimental-wide-rsa"))]
 pub(super) struct WidePublicComponents {
     modulus: Vec<u64>,
-    exponent: u32,
+    exponent: Vec<u8>,
     modulus_bytes: usize,
 }
 
@@ -440,8 +440,12 @@ impl WidePrivateComponents {
             modulus.extend_from_slice(&n.0);
             let modulus_bits = crate::low::bignum_bitsize(&modulus);
             if modulus_bits != bits { return Err(Error::OutOfRange); }
+            let encoded = exponent.to_be_bytes();
+            let first = encoded.iter().position(|&byte| byte != 0).ok_or(Error::OutOfRange)?;
+            let mut public_exponent = wide_bytes(encoded.len() - first)?;
+            public_exponent.copy_from_slice(&encoded[first..]);
             return Ok(Self {
-                public: WidePublicComponents { modulus, exponent, modulus_bytes: modulus_bits.div_ceil(8) },
+                public: WidePublicComponents { modulus, exponent: public_exponent, modulus_bytes: modulus_bits.div_ceil(8) },
                 d, p, q, dp, dq, iqmp,
             });
         }
@@ -506,9 +510,11 @@ impl WidePrivateComponents {
             return Ok(false);
         }
         let mut e = WideScratch::zero(words)?;
-        e.0[0] = self.public.exponent.into();
-        Ok(crate::low::bignum_eq(&self.dp.product(&e)?.reduce_even(&pm1)?.0, &one.0)
-            && crate::low::bignum_eq(&self.dq.product(&e)?.reduce_even(&qm1)?.0, &one.0)
+        for (index, byte) in self.public.exponent.iter().rev().enumerate() {
+            e.0[index / 8] |= u64::from(*byte) << ((index % 8) * 8);
+        }
+        Ok(crate::low::bignum_eq(&self.dp.product(&e.reduce_even(&pm1)?)?.reduce_even(&pm1)?.0, &one.0)
+            && crate::low::bignum_eq(&self.dq.product(&e.reduce_even(&qm1)?)?.reduce_even(&qm1)?.0, &one.0)
             && crate::low::bignum_eq(&self.q.product(&self.iqmp)?.reduce_even(&self.p)?.0, &one.0))
     }
 
@@ -546,7 +552,7 @@ impl WidePrivateComponents {
         let dp = self.dp.as_asn1_bytes()?;
         let dq = self.dq.as_asn1_bytes()?;
         let iqmp = self.iqmp.as_asn1_bytes()?;
-        let exponent = rsa_pub::positive_exponent_bytes(self.public.exponent);
+        let exponent = self.public.exponent_as_asn1()?;
         let key = pkix::RSAPrivateKey {
             version: pkix::Version::two_prime,
             modulus: asn1::Integer::new(&n.0),
@@ -577,9 +583,16 @@ impl WidePublicComponents {
         if !(2048..=i32::MAX as usize).contains(&bits) || bytes.last().is_none_or(|b| b & 1 == 0) {
             return Err(Error::OutOfRange);
         }
-        let exponent: u32 = decoded.publicExponent.as_usize().map_err(Error::Asn1Error)?
-            .try_into().map_err(|_| Error::OutOfRange)?;
-        if exponent < 3 || exponent & 1 == 0 { return Err(Error::OutOfRange); }
+        if decoded.publicExponent.is_negative() { return Err(Error::OutOfRange); }
+        let exponent = decoded.publicExponent.as_ref();
+        let exponent = &exponent[exponent.iter().position(|&b| b != 0).unwrap_or(exponent.len())..];
+        if exponent.is_empty() || exponent.last().is_none_or(|b| b & 1 == 0)
+            || (exponent.len() == 1 && exponent[0] < 3)
+            || exponent.len() > bytes.len() || (exponent.len() == bytes.len() && exponent >= bytes) {
+            return Err(Error::OutOfRange);
+        }
+        let mut exponent_copy = wide_bytes(exponent.len())?;
+        exponent_copy.copy_from_slice(exponent);
         let words = bytes.len().checked_add(7).ok_or(Error::OutOfRange)? / 8;
         let mut modulus = Vec::new();
         modulus.try_reserve_exact(words).map_err(|_| Error::OutOfRange)?;
@@ -587,7 +600,7 @@ impl WidePublicComponents {
         for (index, byte) in bytes.iter().rev().enumerate() {
             modulus[index / 8] |= u64::from(*byte) << ((index % 8) * 8);
         }
-        Ok(Self { modulus, exponent, modulus_bytes: bytes.len() })
+        Ok(Self { modulus, exponent: exponent_copy, modulus_bytes: bytes.len() })
     }
 
     pub(super) fn modulus_bits(&self) -> usize {
@@ -615,12 +628,14 @@ impl WidePublicComponents {
         value.0[0] = 1;
         let mut accum = WideScratch::zero(words)?;
         crate::low::bignum_montmul(&mut accum.0, &value.0, &montifier.0, &self.modulus);
-        for bit in (0..=self.exponent.ilog2()).rev() {
-            crate::low::bignum_montmul(&mut temporary.0, &accum.0, &accum.0, &self.modulus);
-            core::mem::swap(&mut accum, &mut temporary);
-            if self.exponent & (1 << bit) != 0 {
-                crate::low::bignum_montmul(&mut temporary.0, &accum.0, &base.0, &self.modulus);
+        for &byte in &self.exponent {
+            for bit in (0..8).rev() {
+                crate::low::bignum_montmul(&mut temporary.0, &accum.0, &accum.0, &self.modulus);
                 core::mem::swap(&mut accum, &mut temporary);
+                if byte & (1 << bit) != 0 {
+                    crate::low::bignum_montmul(&mut temporary.0, &accum.0, &base.0, &self.modulus);
+                    core::mem::swap(&mut accum, &mut temporary);
+                }
             }
         }
         crate::low::bignum_demont(&mut value.0, &accum.0, &self.modulus);
@@ -628,6 +643,13 @@ impl WidePublicComponents {
             *byte = (value.0[index / 8] >> ((index % 8) * 8)) as u8;
         }
         Ok(())
+    }
+
+    fn exponent_as_asn1(&self) -> Result<Vec<u8>, Error> {
+        let pad = usize::from(self.exponent[0] & 0x80 != 0);
+        let mut encoded = wide_bytes(self.exponent.len().checked_add(pad).ok_or(Error::OutOfRange)?)?;
+        encoded[pad..].copy_from_slice(&self.exponent);
+        Ok(encoded)
     }
 
     fn encode_pkcs1<'a>(&self, output: &'a mut [u8]) -> Result<&'a [u8], Error> {
@@ -639,7 +661,7 @@ impl WidePublicComponents {
             let offset = len - (index + 1) * 8;
             modulus[offset..offset + 8].copy_from_slice(&word.to_be_bytes());
         }
-        let exponent = rsa_pub::positive_exponent_bytes(self.exponent);
+        let exponent = self.exponent_as_asn1()?;
         let key = pkix::RSAPublicKey {
             modulus: asn1::Integer::new(&modulus),
             publicExponent: asn1::Integer::new(&exponent),
@@ -684,19 +706,18 @@ impl VerifyingKey {
 
         #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if decoded.modulus.as_ref().iter().skip_while(|byte| **byte == 0).count() > rsa_pub::MAX_PUBLIC_MODULUS_BYTES {
-            // Wide public keys use request-sized storage and arithmetic.
+            // Strict callers retain the existing u32 exponent contract.
+            if !legacy && decoded.publicExponent.as_usize().ok().and_then(|e| u32::try_from(e).ok()).is_none() {
+                return Err(Error::OutOfRange);
+            }
             return Ok(Self(PublicKey::Wide(WidePublicComponents::decode(&decoded)?)));
         }
 
         let n = PosInt::from_bytes(decoded.modulus.as_ref())?;
-        let e = decoded
-            .publicExponent
-            .as_usize()
-            .map_err(Error::Asn1Error)?;
-        let e = e.try_into().map_err(|_| Error::OutOfRange)?;
+        if decoded.publicExponent.is_negative() { return Err(Error::OutOfRange); }
+        let e = PosInt::from_bytes(decoded.publicExponent.as_ref())?;
 
-        let pub_key = if legacy { rsa_pub::RsaPublicKey::new_legacy(n, e)? }
-                      else { rsa_pub::RsaPublicKey::new(n, e)? };
+        let pub_key = rsa_pub::RsaPublicKey::new_import(n, e, legacy)?;
 
         Ok(Self(PublicKey::Standard(pub_key)))
     }
@@ -727,9 +748,9 @@ impl VerifyingKey {
     pub fn to_spki_der<'a>(&self, output: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_public();
 
-        let mut standard_buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 64];
+        let mut standard_buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES * 2 + 64];
         #[cfg(any(test, feature = "experimental-wide-rsa"))]
-        let wide_len = self.modulus_len_bytes().checked_add(64).ok_or(Error::OutOfRange)?;
+        let wide_len = self.modulus_len_bytes().checked_mul(2).and_then(|n| n.checked_add(64)).ok_or(Error::OutOfRange)?;
         #[cfg(any(test, feature = "experimental-wide-rsa"))]
         let mut wide_buffer = Vec::new();
         #[cfg(any(test, feature = "experimental-wide-rsa"))]
@@ -775,11 +796,12 @@ impl VerifyingKey {
         let PublicKey::Standard(key) = &self.0;
         let mut buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 1];
         let public_modulus = key.n.to_bytes_asn1(&mut buffer)?;
-        let public_exponent = rsa_pub::positive_exponent_bytes(key.e);
+        let mut exponent_buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 1];
+        let public_exponent = key.e.to_bytes_asn1(&mut exponent_buffer)?;
 
         let pub_key = pkix::RSAPublicKey {
             modulus: asn1::Integer::new(public_modulus),
-            publicExponent: asn1::Integer::new(&public_exponent),
+            publicExponent: asn1::Integer::new(public_exponent),
         };
         let used = pub_key
             .encode(&mut asn1::Encoder::new(output))
@@ -1042,7 +1064,11 @@ impl WideSigningKey {
         modulus.try_reserve_exact(source.modulus.len()).map_err(|_| Error::OutOfRange)?;
         modulus.extend_from_slice(&source.modulus);
         Ok(VerifyingKey(PublicKey::Wide(WidePublicComponents {
-            modulus, exponent: source.exponent, modulus_bytes: source.modulus_bytes,
+            modulus, exponent: {
+                let mut exponent = wide_bytes(source.exponent.len())?;
+                exponent.copy_from_slice(&source.exponent);
+                exponent
+            }, modulus_bytes: source.modulus_bytes,
         })))
     }
 
@@ -1200,11 +1226,8 @@ impl SigningKey {
         }
 
         let n = PosInt::from_bytes(decoded.modulus.as_ref())?;
-        let e = decoded
-            .publicExponent
-            .as_usize()
-            .map_err(Error::Asn1Error)?;
-        let e = e.try_into().map_err(|_| Error::OutOfRange)?;
+        if decoded.publicExponent.is_negative() { return Err(Error::OutOfRange); }
+        let e = PosInt::from_bytes(decoded.publicExponent.as_ref())?;
 
         let p = PosInt::from_bytes(decoded.prime1.as_ref())?;
         let q = PosInt::from_bytes(decoded.prime2.as_ref())?;
@@ -1506,7 +1529,8 @@ mod tests {
         assert!(key.crt_consistent().unwrap());
         let one = WideScratch::word(129, 1).unwrap();
         let phi = key.p.sub(&one).unwrap().product(&key.q.sub(&one).unwrap()).unwrap();
-        let exponent = WideScratch::word(phi.0.len(), key.public.exponent.into()).unwrap();
+        let mut exponent = WideScratch::zero(phi.0.len()).unwrap();
+        for (i, b) in key.public.exponent.iter().rev().enumerate() { exponent.0[i / 8] |= u64::from(*b) << ((i % 8) * 8); }
         let inverse = exponent.invert_vartime(&phi).unwrap().unwrap();
         assert!(crate::low::bignum_eq(&inverse.reduce_even(&key.p.sub(&one).unwrap()).unwrap().0, &key.dp.0));
         assert!(crate::low::bignum_eq(&inverse.reduce_even(&key.q.sub(&one).unwrap()).unwrap().0, &key.dq.0));
@@ -1619,7 +1643,7 @@ mod tests {
         for exponent in [3, 65539, u32::MAX] {
             let key = WidePrivateComponents::generate_unqualified(2049, exponent, &mut SystemRandom, &mut SystemRandom).unwrap();
             assert_eq!(key.public.modulus_bits(), 2049);
-            assert_eq!(key.public.exponent, exponent);
+            assert_eq!(key.public.exponent, exponent.to_be_bytes().iter().skip_while(|&&b| b == 0).copied().collect::<Vec<_>>());
             assert!(key.crt_consistent().unwrap());
             let mut signature = vec![0u8; key.public.modulus_bytes];
             key.private_op_unvalidated(&[42], &mut signature).unwrap();
@@ -1764,13 +1788,13 @@ mod tests {
         let decoded = pkix::RSAPublicKey::from_bytes(original).unwrap();
         let mut key = WidePublicComponents::decode(&decoded).unwrap();
         assert_eq!(key.modulus.len(), 129);
-        assert_eq!(key.exponent, 65537);
+        assert_eq!(key.exponent, [1, 0, 1]);
         let mut encoded = [0u8; 2048];
         assert_eq!(key.encode_pkcs1(&mut encoded).unwrap(), original);
         let mut result = [0u8; 1032];
         key.public_op(&[42], &mut result).unwrap();
         assert_eq!(&result, include_bytes!("rsa/rsa8256.stock.raw.bin"));
-        key.exponent = 3;
+        key.exponent = vec![3];
         key.public_op(&[42], &mut result).unwrap();
         assert!(result[..1029].iter().all(|&byte| byte == 0));
         assert_eq!(&result[1029..], &[0x01, 0x21, 0x68]);
