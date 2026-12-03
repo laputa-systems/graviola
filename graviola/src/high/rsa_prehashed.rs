@@ -3,7 +3,9 @@
 use crate::Error;
 use crate::high::oaep::{OaepDigest, mgf1_xor};
 use crate::high::pkcs1;
-use crate::high::rsa::{PublicKey, SigningKey, VerifyingKey, wide_bytes};
+use crate::high::rsa::{SigningKey, VerifyingKey, wide_bytes};
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
+use crate::high::rsa::PublicKey;
 use crate::low::{self, Entry, PosInt};
 use crate::mid::rng::{RandomSource, SystemRandom};
 use crate::mid::rsa_pub::MAX_PUBLIC_MODULUS_BYTES;
@@ -90,12 +92,12 @@ impl<const N: usize> Drop for Erased<N> {
     fn drop(&mut self) { low::zeroise(&mut self.0); }
 }
 
-fn validate_hash(digest: SignatureDigest, hash: &[u8]) -> Result<(), Error> {
+pub(super) fn validate_hash(digest: SignatureDigest, hash: &[u8]) -> Result<(), Error> {
     if hash.len() != digest.hash().size() { return Err(Error::WrongLength); }
     Ok(())
 }
 
-fn modulus_and_em_len(bits: usize) -> Result<(usize, usize, u8), Error> {
+pub(super) fn modulus_and_em_len(bits: usize) -> Result<(usize, usize, u8), Error> {
     let em_bits = bits.checked_sub(1).ok_or(Error::OutOfRange)?;
     let modulus_len = bits.div_ceil(8);
     let em_len = em_bits.div_ceil(8);
@@ -103,22 +105,31 @@ fn modulus_and_em_len(bits: usize) -> Result<(usize, usize, u8), Error> {
     Ok((modulus_len, em_len, 0xff >> unused))
 }
 
-fn emsa_pss_encode(params: PssParameters, hash: &[u8], salt: PssSignSalt,
+pub(super) fn emsa_pss_encode(params: PssParameters, hash: &[u8], salt: PssSignSalt,
                    mask: u8, em: &mut [u8]) -> Result<(), Error> {
     let h_len = hash.len();
     let max = em.len().checked_sub(h_len + 2).ok_or(Error::OutOfRange)?;
     let salt_len = match salt { PssSignSalt::Digest => h_len, PssSignSalt::Maximum => max, PssSignSalt::Exact(n) => n };
     if salt_len > max { return Err(Error::OutOfRange); }
-    let mut random = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
-    SystemRandom.fill(&mut random.0[..salt_len])?;
+    struct ErasedVec(Vec<u8>);
+    impl Drop for ErasedVec { fn drop(&mut self) { low::zeroise(&mut self.0); } }
+    let mut fixed = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
+    let mut dynamic = ErasedVec(Vec::new());
+    let random = if salt_len <= fixed.0.len() {
+        &mut fixed.0[..salt_len]
+    } else {
+        dynamic.0 = wide_bytes(salt_len)?;
+        dynamic.0.as_mut_slice()
+    };
+    SystemRandom.fill(random)?;
     let mut h = Erased([0u8; 64]);
-    params.digest.hash().hash(&[&[0u8; 8], hash, &random.0[..salt_len]], &mut h.0);
+    params.digest.hash().hash(&[&[0u8; 8], hash, random], &mut h.0);
     let db_len = em.len() - h_len - 1;
     let (db, trailer) = em.split_at_mut(db_len);
     let sep = db_len - salt_len - 1;
     db.fill(0);
     db[sep] = 1;
-    db[sep + 1..].copy_from_slice(&random.0[..salt_len]);
+    db[sep + 1..].copy_from_slice(random);
     mgf1_xor(params.mgf1_digest, &h.0[..h_len], db);
     db[0] &= mask;
     trailer[..h_len].copy_from_slice(&h.0[..h_len]);
@@ -126,7 +137,7 @@ fn emsa_pss_encode(params: PssParameters, hash: &[u8], salt: PssSignSalt,
     Ok(())
 }
 
-fn emsa_pss_verify(params: PssParameters, hash: &[u8], salt: PssVerifySalt,
+pub(super) fn emsa_pss_verify(params: PssParameters, hash: &[u8], salt: PssVerifySalt,
                    mask: u8, em: &mut [u8]) -> Result<(), Error> {
     let h_len = hash.len();
     if em.len() < h_len + 2 { return Err(Error::BadSignature); }
@@ -216,6 +227,7 @@ impl VerifyingKey {
     /// The output is written only after the encoding has been validated.
     pub fn recover_pkcs1_message<'a>(&self, signature: &[u8], out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_public();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if let PublicKey::Wide(key) = &self.0 {
             let k = self.modulus_len_bytes();
             if signature.is_empty() || signature.len() > k { return Err(Error::BadSignature); }
@@ -252,6 +264,7 @@ impl VerifyingKey {
     pub fn verify_pkcs1_prehashed(&self, digest: SignatureDigest, hash: &[u8], signature: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
         validate_hash(digest, hash)?;
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if let PublicKey::Wide(key) = &self.0 {
             let k = self.modulus_len_bytes();
             if signature.len() != k { return Err(Error::BadSignature); }
@@ -279,6 +292,7 @@ impl VerifyingKey {
     pub fn verify_pss_prehashed_with_mgf1(&self, params: PssParameters, hash: &[u8], signature: &[u8], salt: PssVerifySalt) -> Result<(), Error> {
         let _entry = Entry::new_public();
         validate_hash(params.digest, hash)?;
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if let PublicKey::Wide(key) = &self.0 {
             let (k, em_len, mask) = modulus_and_em_len(key.modulus_bits())?;
             if signature.len() != k { return Err(Error::BadSignature); }

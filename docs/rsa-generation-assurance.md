@@ -67,8 +67,8 @@ retains the 8192-bit ceiling and the release gate above remains open.
 The separate `experimental-wide-rsa` feature exposes the experimental
 `WideSigningKey` prototype, which generates and imports
 request-sized private keys without changing the legacy `SigningKey` interface.
-Its fallible public-key projection and blinded PKCS#1 SHA-256 signing are
-implemented; RSA-PSS signing and private decryption are not. One generated
+Its fallible public-key projection, blinded PKCS#1 SHA-256 signing,
+prehashed PSS signing and OAEP decryption are implemented. One generated
 8256-bit key was imported and used by stock Node, and a stock key passed the
 64-round import check and signed with the prototype. The prototype remains
 unqualified for production. Its allocation behavior follows the public-width

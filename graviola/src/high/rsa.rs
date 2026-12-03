@@ -22,6 +22,7 @@ use crate::mid::{rsa_priv, rsa_pub};
 #[derive(Debug)]
 pub(super) enum PublicKey {
     Standard(rsa_pub::RsaPublicKey),
+    #[cfg(any(test, feature = "experimental-wide-rsa"))]
     Wide(WidePublicComponents),
 }
 
@@ -31,12 +32,14 @@ pub struct VerifyingKey(pub(super) PublicKey);
 
 // Request-sized storage for wide public-key operations.
 #[derive(Debug)]
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 pub(super) struct WidePublicComponents {
     modulus: Vec<u64>,
     exponent: u32,
     modulus_bytes: usize,
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 struct WideScratch(Vec<u64>);
 
 #[cfg(any(test, feature = "experimental-wide-rsa"))]
@@ -146,6 +149,7 @@ impl WideScratch {
 
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl WideScratch {
     fn zero(words: usize) -> Result<Self, Error> {
         let mut buffer = Vec::new();
@@ -162,10 +166,12 @@ pub(super) fn wide_bytes(len: usize) -> Result<Vec<u8>, Error> {
     Ok(buffer)
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl Drop for WideScratch {
     fn drop(&mut self) { zeroise(&mut self.0); }
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl Drop for WidePublicComponents {
     fn drop(&mut self) { zeroise(&mut self.modulus); }
 }
@@ -557,6 +563,7 @@ impl WidePrivateComponents {
     }
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl WidePublicComponents {
     fn decode(decoded: &pkix::RSAPublicKey<'_>) -> Result<Self, Error> {
         if decoded.modulus.is_negative() { return Err(Error::OutOfRange); }
@@ -646,6 +653,7 @@ impl VerifyingKey {
     pub(super) fn standard(&self) -> Result<&rsa_pub::RsaPublicKey, Error> {
         match &self.0 {
             PublicKey::Standard(key) => Ok(key),
+            #[cfg(any(test, feature = "experimental-wide-rsa"))]
             PublicKey::Wide(_) => Err(Error::OutOfRange),
         }
     }
@@ -653,6 +661,7 @@ impl VerifyingKey {
     pub(super) fn modulus_len_bytes(&self) -> usize {
         match &self.0 {
             PublicKey::Standard(key) => key.modulus_len_bytes(),
+            #[cfg(any(test, feature = "experimental-wide-rsa"))]
             PublicKey::Wide(key) => key.modulus_bytes,
         }
     }
@@ -669,7 +678,8 @@ impl VerifyingKey {
             return Err(Error::OutOfRange);
         }
 
-        if decoded.modulus.as_ref().len() > rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 1 {
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
+        if decoded.modulus.as_ref().iter().skip_while(|byte| **byte == 0).count() > rsa_pub::MAX_PUBLIC_MODULUS_BYTES {
             // Wide public keys use request-sized storage and arithmetic.
             return Ok(Self(PublicKey::Wide(WidePublicComponents::decode(&decoded)?)));
         }
@@ -708,9 +718,12 @@ impl VerifyingKey {
     pub fn to_spki_der<'a>(&self, output: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_public();
 
-        let wide_len = self.modulus_len_bytes().checked_add(64).ok_or(Error::OutOfRange)?;
-        let mut wide_buffer = Vec::new();
         let mut standard_buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 64];
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
+        let wide_len = self.modulus_len_bytes().checked_add(64).ok_or(Error::OutOfRange)?;
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
+        let mut wide_buffer = Vec::new();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         let pub_key_buffer = if matches!(self.0, PublicKey::Wide(_)) {
             wide_buffer.try_reserve_exact(wide_len).map_err(|_| Error::OutOfRange)?;
             wide_buffer.resize(wide_len, 0);
@@ -718,6 +731,8 @@ impl VerifyingKey {
         } else {
             self.to_pkcs1_der(&mut standard_buffer)?
         };
+        #[cfg(not(any(test, feature = "experimental-wide-rsa")))]
+        let pub_key_buffer = self.to_pkcs1_der(&mut standard_buffer)?;
 
         let spki = pkix::SubjectPublicKeyInfo {
             algorithm: pkix::AlgorithmIdentifier {
@@ -742,10 +757,13 @@ impl VerifyingKey {
     pub fn to_pkcs1_der<'a>(&self, output: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_public();
 
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         let key = match &self.0 {
             PublicKey::Standard(key) => key,
             PublicKey::Wide(key) => return key.encode_pkcs1(output),
         };
+        #[cfg(not(any(test, feature = "experimental-wide-rsa")))]
+        let PublicKey::Standard(key) = &self.0;
         let mut buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 1];
         let public_modulus = key.n.to_bytes_asn1(&mut buffer)?;
         let public_exponent = rsa_pub::positive_exponent_bytes(key.e);
@@ -802,6 +820,7 @@ impl VerifyingKey {
         digest_info: &[u8],
         hash: &[u8],
     ) -> Result<(), Error> {
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if let PublicKey::Wide(key) = &self.0 {
             if signature.len() != key.modulus_bytes { return Err(Error::BadSignature); }
             let mut actual = wide_bytes(key.modulus_bytes)?;
@@ -849,6 +868,7 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha256(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if matches!(self.0, PublicKey::Wide(_)) {
             return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha256, hash::Sha256::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
         }
@@ -873,6 +893,7 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha384(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if matches!(self.0, PublicKey::Wide(_)) {
             return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha384, hash::Sha384::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
         }
@@ -897,6 +918,7 @@ impl VerifyingKey {
     /// (and earlier standards, including the original PKCS#1 standard).
     pub fn verify_pss_sha512(&self, signature: &[u8], message: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if matches!(self.0, PublicKey::Wide(_)) {
             return self.verify_pss_prehashed(super::rsa_prehashed::SignatureDigest::Sha512, hash::Sha512::hash(message).as_ref(), signature, super::rsa_prehashed::PssVerifySalt::Digest);
         }
@@ -1030,6 +1052,65 @@ impl WideSigningKey {
         pkcs1::encode_pkcs1_sig(&mut encoded.0, pkcs1::DIGESTINFO_SHA256, digest.as_ref());
         self.0.blinded_private_op_unqualified(&encoded.0, &mut signature[..k], &mut SystemRandom)?;
         Ok(&signature[..k])
+    }
+
+    /// Sign a precomputed digest using RSA-PSS and an independently chosen MGF1 hash.
+    ///
+    /// `signature` must have at least [`Self::modulus_len_bytes`] bytes.
+    pub fn sign_pss_prehashed_with_mgf1<'a>(
+        &self, params: super::rsa_prehashed::PssParameters, digest: &[u8],
+        salt: super::rsa_prehashed::PssSignSalt, signature: &'a mut [u8],
+    ) -> Result<&'a [u8], Error> {
+        let _entry = Entry::new_secret();
+        super::rsa_prehashed::validate_hash(params.digest, digest)?;
+        let (k, em_len, mask) = super::rsa_prehashed::modulus_and_em_len(self.0.public.modulus_bits())?;
+        if signature.len() < k { return Err(Error::WrongLength); }
+        let mut encoded = WideSecretBytes(wide_bytes(k)?);
+        super::rsa_prehashed::emsa_pss_encode(params, digest, salt, mask, &mut encoded.0[k - em_len..])?;
+        self.0.blinded_private_op_unqualified(&encoded.0, &mut signature[..k], &mut SystemRandom)?;
+        Ok(&signature[..k])
+    }
+
+    /// Decrypt RSAES-OAEP ciphertext, writing plaintext only after validation.
+    pub fn decrypt_oaep<'a>(
+        &self, ciphertext: &[u8], label: &[u8], params: crate::high::oaep::OaepParameters,
+        output: &'a mut [u8],
+    ) -> Result<&'a [u8], Error> {
+        use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
+        let _entry = Entry::new_secret();
+        let k = self.modulus_len_bytes();
+        let h = params.digest.size();
+        if ciphertext.len() != k || k < 2 * h + 2 { return Err(Error::DecryptFailed); }
+        let mut encoded = WideSecretBytes(wide_bytes(k)?);
+        self.0.blinded_private_op_unqualified(ciphertext, &mut encoded.0, &mut SystemRandom)
+            .map_err(|_| Error::DecryptFailed)?;
+        crate::low::ct::secret_slice(&encoded.0);
+        let (leading, tail) = encoded.0.split_at_mut(1);
+        let (seed, db) = tail.split_at_mut(h);
+        super::oaep::mgf1_xor(params.mgf1_digest, db, seed);
+        super::oaep::mgf1_xor(params.mgf1_digest, seed, db);
+        struct LabelHash([u8; 64]);
+        impl Drop for LabelHash { fn drop(&mut self) { zeroise(&mut self.0); } }
+        let mut label_hash = LabelHash([0u8; 64]);
+        params.digest.hash(&[label], &mut label_hash.0);
+        let mut valid = leading[0].ct_eq(&0) & db[..h].ct_eq(&label_hash.0[..h]);
+        let mut looking = Choice::from(1);
+        let mut start = 0u32;
+        for (index, byte) in db[h..].iter().enumerate() {
+            let zero = byte.ct_eq(&0);
+            let one = byte.ct_eq(&1);
+            valid &= !looking | zero | one;
+            start = u32::conditional_select(&start, &((index + 1) as u32), looking & one);
+            looking &= !one;
+        }
+        valid &= !looking;
+        if !crate::low::ct::into_public(bool::from(valid)) { return Err(Error::DecryptFailed); }
+        let start = crate::low::ct::into_public(start) as usize;
+        let message = &db[h + start..];
+        if output.len() < message.len() { return Err(Error::WrongLength); }
+        output[..message.len()].copy_from_slice(message);
+        crate::low::ct::public_slice(&output[..message.len()]);
+        Ok(&output[..message.len()])
     }
 }
 
@@ -1458,6 +1539,27 @@ mod tests {
         let signature = key.sign_pkcs1_sha256(&mut signature, b"wide rsa interop").unwrap();
         assert_eq!(signature, include_bytes!("rsa/rsa8256.stock.pkcs1.sig"));
         public.verify_pkcs1_sha256(signature, b"wide rsa interop").unwrap();
+        let params = super::super::rsa_prehashed::PssParameters {
+            digest: super::super::rsa_prehashed::SignatureDigest::Sha256,
+            mgf1_digest: crate::high::oaep::OaepDigest::Sha256,
+        };
+        let digest = hash::Sha256::hash(b"wide rsa interop");
+        let mut pss = [0u8; 1032];
+        key.sign_pss_prehashed_with_mgf1(params, digest.as_ref(), super::super::rsa_prehashed::PssSignSalt::Exact(32), &mut pss).unwrap();
+        public.verify_pss_prehashed_with_mgf1(params, digest.as_ref(), &pss, super::super::rsa_prehashed::PssVerifySalt::Exact(32)).unwrap();
+        let oaep = crate::high::oaep::OaepParameters {
+            digest: crate::high::oaep::OaepDigest::Sha256,
+            mgf1_digest: crate::high::oaep::OaepDigest::Sha256,
+        };
+        let ciphertext = include_bytes!("rsa/rsa8256.stock.oaep.bin");
+        let mut plaintext = [0u8; 64];
+        assert_eq!(key.decrypt_oaep(ciphertext, b"wide label", oaep, &mut plaintext).unwrap(), b"wide oaep stock");
+        plaintext.fill(0xa5);
+        assert!(matches!(key.decrypt_oaep(ciphertext, b"wrong label", oaep, &mut plaintext), Err(Error::DecryptFailed)));
+        assert!(plaintext.iter().all(|&byte| byte == 0xa5));
+        let mut short = [0xa5; 2];
+        assert!(matches!(key.decrypt_oaep(ciphertext, b"wide label", oaep, &mut short), Err(Error::WrongLength)));
+        assert_eq!(short, [0xa5; 2]);
         let mut encoded = [0u8; 8192];
         assert_eq!(key.to_pkcs1_der(&mut encoded).unwrap(), stock);
         let mut pkcs8 = [0u8; 8192];
@@ -1546,6 +1648,14 @@ mod tests {
         key.sign_pkcs1_sha256(&mut signature, b"request-sized key").unwrap();
         public.verify_pkcs1_sha256(&signature, b"request-sized key").unwrap();
         assert_eq!(public.verify_pkcs1_sha256(&signature, b"different"), Err(Error::BadSignature));
+        let params = super::super::rsa_prehashed::PssParameters {
+            digest: super::super::rsa_prehashed::SignatureDigest::Sha256,
+            mgf1_digest: crate::high::oaep::OaepDigest::Sha256,
+        };
+        let digest = hash::Sha256::hash(b"request-sized pss");
+        let mut pss = [0u8; 257];
+        key.sign_pss_prehashed_with_mgf1(params, digest.as_ref(), super::super::rsa_prehashed::PssSignSalt::Maximum, &mut pss).unwrap();
+        public.verify_pss_prehashed_with_mgf1(params, digest.as_ref(), &pss, super::super::rsa_prehashed::PssVerifySalt::Auto).unwrap();
         let mut der = [0u8; 4096];
         let der = key.to_pkcs8_der(&mut der).unwrap();
         let imported = WideSigningKey::from_pkcs8_der(der).unwrap();
@@ -1663,6 +1773,40 @@ mod tests {
         let mut ciphertext = [0u8; 1032];
         assert_eq!(oaep.encrypt(message, b"test label", params, &mut ciphertext).unwrap().len(), 1032);
         assert!(matches!(oaep.encrypt(message, b"", params, &mut ciphertext[..1031]), Err(Error::WrongLength)));
+    }
+
+    #[test]
+    fn public_key_dispatches_across_8192_bit_boundary() {
+        for bits in 8192usize..=8199 {
+            let mut modulus = vec![0u8; bits.div_ceil(8) + 1];
+            let significant = bits.div_ceil(8);
+            let offset = modulus.len() - significant;
+            modulus[offset] = 1 << ((bits - 1) % 8);
+            *modulus.last_mut().unwrap() = 1;
+            let e = rsa_pub::positive_exponent_bytes(65537);
+            let key = pkix::RSAPublicKey {
+                modulus: asn1::Integer::new(&modulus),
+                publicExponent: asn1::Integer::new(&e),
+            };
+            let mut encoded = [0u8; 1200];
+            let len = key.encode(&mut asn1::Encoder::new(&mut encoded)).unwrap();
+            let parsed = VerifyingKey::from_pkcs1_der(&encoded[..len]).unwrap();
+            assert_eq!(matches!(parsed.0, PublicKey::Wide(_)), bits > 8192);
+            let mut roundtrip = [0u8; 1200];
+            assert_eq!(parsed.to_pkcs1_der(&mut roundtrip).unwrap(), &encoded[..len]);
+        }
+    }
+
+    #[test]
+    fn wide_pss_maximum_salt_uses_request_sized_buffer() {
+        let params = super::super::rsa_prehashed::PssParameters {
+            digest: super::super::rsa_prehashed::SignatureDigest::Sha256,
+            mgf1_digest: crate::high::oaep::OaepDigest::Sha256,
+        };
+        let digest = hash::Sha256::hash(b"large salt");
+        let mut encoded = vec![0u8; 2048];
+        super::super::rsa_prehashed::emsa_pss_encode(params, digest.as_ref(), super::super::rsa_prehashed::PssSignSalt::Maximum, 0x7f, &mut encoded).unwrap();
+        super::super::rsa_prehashed::emsa_pss_verify(params, digest.as_ref(), super::super::rsa_prehashed::PssVerifySalt::Exact(2014), 0x7f, &mut encoded).unwrap();
     }
 
     fn check_all_algs(buf: &mut [u8], private: &SigningKey, public: &VerifyingKey) {

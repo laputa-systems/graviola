@@ -2,7 +2,9 @@
 
 use crate::Error;
 use crate::high::hash::{Hash, HashContext, Sha256, Sha384, Sha512};
-use crate::high::rsa::{PublicKey, SigningKey, VerifyingKey, wide_bytes};
+use crate::high::rsa::{SigningKey, VerifyingKey};
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
+use crate::high::rsa::{PublicKey, wide_bytes};
 use crate::low::{self, Entry, PosInt};
 use crate::mid::rng::{RandomSource, SystemRandom};
 use crate::mid::sha3::{Sha3_256Context, Sha3_384Context, Sha3_512Context};
@@ -109,7 +111,9 @@ impl<const N: usize> Drop for SecretBytes<N> {
     fn drop(&mut self) { low::zeroise(&mut self.0); }
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 struct SecretVec(Vec<u8>);
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl Drop for SecretVec {
     fn drop(&mut self) { low::zeroise(&mut self.0); }
 }
@@ -165,6 +169,7 @@ impl OaepPublicKey {
     pub fn encrypt<'a>(&self, message: &[u8], label: &[u8], params: OaepParameters,
                        out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
+        #[cfg(any(test, feature = "experimental-wide-rsa"))]
         if let PublicKey::Wide(key) = &self.0.0 {
             let k = self.modulus_len_bytes();
             let h = params.digest.size();
