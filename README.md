@@ -130,7 +130,10 @@ Only RSA signing and verification are provided.  Our policy on RSA encryption is
 "These are not made. They should never be made. We will not make them. We will not help make them."
 
 RSA key generation supports modulus sizes from 2048 to 8192 bits and odd public exponents of at least 3.
-All generated keys have e = 0x10001.  Unlike other private key operations in Graviola,
+For each generated prime factor, Graviola draws independent Miller–Rabin witnesses uniformly from
+the interval [2, p − 2], using 64 rounds for factors of at most 2048 bits and 128 for larger factors.
+This follows the pinned OpenSSL generic prime generator's round policy; it does not imply FIPS validation.
+Unlike other private key operations in Graviola,
 RSA key generation is currently not side-channel safe.  Avoid doing it in untrusted multi-tenant or
 physical environments.
 

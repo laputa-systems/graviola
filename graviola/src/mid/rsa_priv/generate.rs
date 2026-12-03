@@ -110,6 +110,10 @@ pub(super) fn generate_key_with_parameters(
 /// We only support F4 for the public exponent.
 const PUBLIC_EXPONENT: u32 = 0x10001;
 
+pub(crate) fn generation_miller_rabin_rounds(prime_bits: usize) -> usize {
+    if prime_bits > 2048 { 128 } else { 64 }
+}
+
 fn random_prime(
     bits: usize,
     candidate_random: &mut dyn RandomSource,
@@ -139,7 +143,7 @@ fn random_prime_one(
         if unused == 7 { buffer[1] |= 0x80; }
         buffer[bytes - 1] |= 1;
         let candidate = PosInt::from_bytes(&buffer[..bytes])?;
-        if is_prime(&candidate, checks_random)? { Ok(Some(candidate)) } else { Ok(None) }
+        if is_prime(&candidate, generation_miller_rabin_rounds(bits), checks_random)? { Ok(Some(candidate)) } else { Ok(None) }
     })();
     zeroise(&mut buffer[..bytes]);
     result
@@ -147,6 +151,7 @@ fn random_prime_one(
 
 fn is_prime(
     candidate: &MaxPosInt,
+    rounds: usize,
     rng: &mut dyn RandomSource,
 ) -> Result<bool, Error> {
     let small_primes = PosInt::from_bytes(PRODUCT_OF_SMALL_PRIMES).unwrap();
@@ -155,8 +160,7 @@ fn is_prime(
         return Ok(false);
     }
 
-    // Use at least the existing 2048-bit setting for all supported sizes.
-    miller_rabin(candidate, 6, rng)
+    miller_rabin(candidate, rounds, rng)
 }
 
 pub(super) fn validate_import_prime(candidate: &MaxPosInt, rng: &mut dyn RandomSource) -> Result<bool, Error> {
@@ -197,11 +201,15 @@ fn miller_rabin(w: &MaxPosInt, rounds: usize, rng: &mut dyn RandomSource) -> Res
         // We obtain bytes, and then discard the excess high bits.
         let mut buffer = [0u8; super::MAX_PRIVATE_MODULUS_BYTES];
         let w_bytes = w_len.div_ceil(8);
-        rng.fill(&mut buffer[..w_bytes])?;
-        if w_len & 7 != 0 {
-            buffer[0] &= (1u8 << (w_len & 7)).saturating_sub(1);
-        }
-        let b = PosInt::from_bytes(&buffer[..w_bytes])?;
+        let b = (|| {
+            rng.fill(&mut buffer[..w_bytes])?;
+            if w_len & 7 != 0 {
+                buffer[0] &= (1u8 << (w_len & 7)).saturating_sub(1);
+            }
+            PosInt::from_bytes(&buffer[..w_bytes])
+        })();
+        zeroise(&mut buffer[..w_bytes]);
+        let b = b?;
 
         // Steps 4.2-4.6 inclusive.
         match mr.check_base(&b) {
@@ -359,6 +367,41 @@ mod tests {
                     .map(|i| u8::from_str_radix(&line[i..i + 2], 16).unwrap())
                     .collect()
             })
+    }
+
+    #[test]
+    fn generated_prime_rounds_follow_factor_width() {
+        assert_eq!(generation_miller_rabin_rounds(1024), 64);
+        assert_eq!(generation_miller_rabin_rounds(2048), 64);
+        assert_eq!(generation_miller_rabin_rounds(2049), 128);
+        assert_eq!(generation_miller_rabin_rounds(4096), 128);
+    }
+
+    #[test]
+    fn generated_prime_uses_all_witnesses_and_rejects_out_of_range() {
+        struct Witnesses<'a>(usize, &'a [u8]);
+        impl RandomSource for Witnesses<'_> {
+            fn fill(&mut self, out: &mut [u8]) -> Result<(), Error> {
+                out.fill(0);
+                self.0 += 1;
+                if self.0 == 3 || self.0 == 4 {
+                    out.copy_from_slice(self.1);
+                    if self.0 == 3 { *out.last_mut().ok_or(Error::WrongLength)? -= 1; }
+                } else {
+                    *out.last_mut().ok_or(Error::WrongLength)? = if self.0 <= 2 { (self.0 - 1) as u8 } else { 2 };
+                }
+                Ok(())
+            }
+        }
+        let bytes = read_hex_from_file(include_str!("../../testdata/rsa.phi-not-coprime-e.2048.txt"));
+        let mut candidates = SliceRandomSource(&bytes[..128]);
+        let mut witnesses = Witnesses(0, &bytes[..128]);
+        assert!(random_prime_one(1024, &mut candidates, &mut witnesses).unwrap().is_some());
+        assert_eq!(witnesses.0, 68);
+        let candidate = PosInt::from_bytes(&bytes[..128]).unwrap();
+        let mut witnesses = Witnesses(0, &bytes[..128]);
+        assert!(is_prime(&candidate, generation_miller_rabin_rounds(2049), &mut witnesses).unwrap());
+        assert_eq!(witnesses.0, 132);
     }
 
     /// `testdata/rsa.bench.2048.txt` is a transcript of candidate primes, with one
@@ -549,6 +592,7 @@ mod tests {
             assert_eq!(
                 is_prime(
                     &candidate,
+                    64,
                     &mut HmacDrbg::<Sha256>::new(b"", b"", b"")
                 ),
                 Ok(true)
@@ -563,6 +607,7 @@ mod tests {
             assert_eq!(
                 is_prime(
                     &candidate,
+                    64,
                     &mut HmacDrbg::<Sha256>::new(b"", b"", b"")
                 ),
                 Ok(false)

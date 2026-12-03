@@ -60,7 +60,7 @@ impl WideScratch {
             for (index, byte) in buffer.0.iter().rev().enumerate() {
                 candidate.0[index / 8] |= u64::from(*byte) << ((index % 8) * 8);
             }
-            if candidate.probable_prime(6, witnesses)? { return Ok(candidate); }
+            if candidate.probable_prime(rsa_priv::generation_miller_rabin_rounds(bits), witnesses)? { return Ok(candidate); }
         }
     }
 
@@ -1529,6 +1529,35 @@ impl SigningKey {
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wide_generated_prime_uses_all_witnesses() {
+        struct Witnesses<'a>(usize, &'a [u8]);
+        impl RandomSource for Witnesses<'_> {
+            fn fill(&mut self, out: &mut [u8]) -> Result<(), Error> {
+                out.fill(0);
+                self.0 += 1;
+                if self.0 == 3 || self.0 == 4 {
+                    out.copy_from_slice(self.1);
+                    if self.0 == 3 { *out.last_mut().ok_or(Error::WrongLength)? -= 1; }
+                } else {
+                    *out.last_mut().ok_or(Error::WrongLength)? = if self.0 <= 2 { (self.0 - 1) as u8 } else { 2 };
+                }
+                Ok(())
+            }
+        }
+        let fixture = include_str!("../testdata/rsa.phi-not-coprime-e.2048.txt");
+        let bytes: Vec<u8> = fixture.split_whitespace().flat_map(|line| {
+            (0..line.len()).step_by(2).map(|i| u8::from_str_radix(&line[i..i + 2], 16).unwrap())
+        }).collect();
+        let mut candidates = crate::mid::rng::SliceRandomSource(&bytes[..128]);
+        let mut witnesses = Witnesses(0, &bytes[..128]);
+        let candidate = WideScratch::generate_prime(1024, 32, &mut candidates, &mut witnesses).unwrap();
+        assert_eq!(witnesses.0, 68);
+        let mut witnesses = Witnesses(0, &bytes[..128]);
+        assert!(candidate.probable_prime(rsa_priv::generation_miller_rabin_rounds(2049), &mut witnesses).unwrap());
+        assert_eq!(witnesses.0, 132);
+    }
 
     #[test]
     fn stock_wide_private_components_roundtrip_without_accepting_key() {

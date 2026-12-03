@@ -13,6 +13,9 @@ pub use generate::KeySize;
 pub(crate) use inverse::invert_public_exponent;
 
 #[cfg(any(test, feature = "experimental-wide-rsa"))]
+pub(crate) use generate::generation_miller_rabin_rounds;
+
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 pub(crate) fn small_prime_product() -> &'static [u8] { generate::PRODUCT_OF_SMALL_PRIMES }
 
 enum InputOrder {
