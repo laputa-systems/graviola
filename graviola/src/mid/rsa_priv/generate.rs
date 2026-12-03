@@ -433,6 +433,28 @@ mod tests {
     }
 
     #[test]
+    fn partial_entropy_writes_propagate_failure() {
+        struct PartialFailure;
+        impl RandomSource for PartialFailure {
+            fn fill(&mut self, output: &mut [u8]) -> Result<(), Error> {
+                let half = output.len() / 2;
+                output[..half].fill(0xa5);
+                Err(Error::RngFailed)
+            }
+        }
+
+        assert_eq!(
+            generate_key_with_parameters(2048, 65537, &mut PartialFailure, &mut SystemRandom).err(),
+            Some(Error::RngFailed),
+        );
+        let bytes = read_hex_from_file(include_str!("../../testdata/rsa.phi-not-coprime-e.2048.txt"));
+        assert_eq!(
+            generate_key_with_parameters(2048, 65537, &mut SliceRandomSource(&bytes), &mut PartialFailure).err(),
+            Some(Error::RngFailed),
+        );
+    }
+
+    #[test]
     fn arbitrary_modulus_and_exponent_roundtrip() {
         for (bits, exponent) in [(2048, 3), (2049, 65539), (2054, u32::MAX)] {
             let key = generate_key_with_parameters(bits, exponent, &mut SystemRandom, &mut SystemRandom).unwrap();
