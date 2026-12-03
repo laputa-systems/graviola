@@ -265,6 +265,8 @@ impl WideScratch {
         one.0[0] = 1;
         let mut accum = Self::zero(words)?;
         crate::low::bignum_montmul(&mut accum.0, &one.0, &montifier.0, &modulus.0);
+        drop(one);
+        drop(montifier);
         let mut square = Self::zero(words)?;
         let mut multiplied = Self::zero(words)?;
         for &word in exponent.0.iter().rev() {
@@ -285,8 +287,10 @@ impl WideScratch {
         crate::low::bignum_montifier(&mut montifier.0, &modulus.0, &mut scratch.0);
         let mut value = Self::zero(words)?;
         crate::low::bignum_montmul(&mut value.0, &self.0, &montifier.0, &modulus.0);
+        drop(montifier);
         let mut square = Self::zero(words)?;
         crate::low::bignum_montmul(&mut square.0, &value.0, &value.0, &modulus.0);
+        drop(value);
         crate::low::bignum_demont(&mut scratch.0, &square.0, &modulus.0);
         Ok(scratch)
     }
@@ -334,6 +338,8 @@ impl WideScratch {
         }
         let mut gcd_scratch = Self::zero(words.checked_mul(2).ok_or(Error::OutOfRange)?)?;
         if !crate::low::bignum_coprime(&self.0, &small.0, &mut gcd_scratch.0) { return Ok(false); }
+        drop(gcd_scratch);
+        drop(small);
         let mut one = Self::zero(words)?;
         one.0[0] = 1;
         if crate::low::bignum_cmp_lt(&one.0, &self.0) == 0 { return Err(Error::OutOfRange); }
@@ -439,20 +445,24 @@ impl WidePrivateComponents {
             if product.0[words..].iter().any(|&word| word != 0) { return Err(Error::OutOfRange); }
             let mut n = WideScratch::zero(words)?;
             n.0.copy_from_slice(&product.0[..words]);
+            drop(product);
             let one = WideScratch::word(words, 1)?;
             let pm1 = p.sub(&one)?;
             let qm1 = q.sub(&one)?;
+            drop(one);
             let phi = pm1.product(&qm1)?;
             let mut d = WideScratch::zero(words)?;
             if !rsa_priv::invert_public_exponent(exponent, &phi.0[..words], &mut d.0)? { continue; }
+            drop(phi);
             let dp = d.reduce_even(&pm1)?;
+            drop(pm1);
             let dq = d.reduce_even(&qm1)?;
+            drop(qm1);
             let mut iqmp = WideScratch::zero(words)?;
             let mut inverse_scratch = WideScratch::zero(words.checked_mul(3).ok_or(Error::OutOfRange)?)?;
             crate::low::bignum_modinv(&mut iqmp.0, &q.0, &p.0, &mut inverse_scratch.0);
-            let mut modulus = Vec::new();
-            modulus.try_reserve_exact(words).map_err(|_| Error::OutOfRange)?;
-            modulus.extend_from_slice(&n.0);
+            drop(inverse_scratch);
+            let modulus = core::mem::take(&mut n.0);
             let modulus_bits = crate::low::bignum_bitsize(&modulus);
             if modulus_bits != bits { return Err(Error::OutOfRange); }
             let encoded = exponent.to_be_bytes();
