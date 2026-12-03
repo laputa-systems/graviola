@@ -2,7 +2,7 @@
 
 use crate::Error;
 use crate::high::hash::{Hash, HashContext, Sha256, Sha384, Sha512};
-use crate::high::rsa::{SigningKey, VerifyingKey};
+use crate::high::rsa::{PublicKey, SigningKey, VerifyingKey, wide_bytes};
 use crate::low::{self, Entry, PosInt};
 use crate::mid::rng::{RandomSource, SystemRandom};
 use crate::mid::sha3::{Sha3_256Context, Sha3_384Context, Sha3_512Context};
@@ -109,6 +109,11 @@ impl<const N: usize> Drop for SecretBytes<N> {
     fn drop(&mut self) { low::zeroise(&mut self.0); }
 }
 
+struct SecretVec(Vec<u8>);
+impl Drop for SecretVec {
+    fn drop(&mut self) { low::zeroise(&mut self.0); }
+}
+
 pub(super) fn mgf1_xor(hash: OaepDigest, seed: &[u8], out: &mut [u8]) {
     let mut digest = SecretBytes([0; 64]);
     for (counter, chunk) in out.chunks_mut(hash.size()).enumerate() {
@@ -151,7 +156,7 @@ impl OaepPublicKey {
     pub fn verifying_key(&self) -> &VerifyingKey { &self.0 }
 
     /// The ciphertext size in bytes.
-    pub fn modulus_len_bytes(&self) -> usize { self.0.0.modulus_len_bytes() }
+    pub fn modulus_len_bytes(&self) -> usize { self.0.modulus_len_bytes() }
 
     /// Encrypt one message with a fresh random OAEP seed into `out`.
     ///
@@ -160,7 +165,30 @@ impl OaepPublicKey {
     pub fn encrypt<'a>(&self, message: &[u8], label: &[u8], params: OaepParameters,
                        out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
-        let k = self.modulus_len_bytes();
+        if let PublicKey::Wide(key) = &self.0.0 {
+            let k = self.modulus_len_bytes();
+            let h = params.digest.size();
+            if out.len() < k || message.len() > k.saturating_sub(2 * h + 2) || k < 2 * h + 2 {
+                return Err(Error::WrongLength);
+            }
+            let mut encoded = SecretVec(wide_bytes(k)?);
+            let (_, tail) = encoded.0.split_at_mut(1);
+            let (seed, db) = tail.split_at_mut(h);
+            let mut label_hash = SecretBytes([0u8; 64]);
+            params.digest.hash(&[label], &mut label_hash.0);
+            db[..h].copy_from_slice(&label_hash.0[..h]);
+            let separator = db.len() - message.len() - 1;
+            db[separator] = 1;
+            db[separator + 1..].copy_from_slice(message);
+            SystemRandom.fill(seed)?;
+            mgf1_xor(params.mgf1_digest, seed, db);
+            mgf1_xor(params.mgf1_digest, db, seed);
+            low::ct::secret_slice(&encoded.0);
+            key.public_op(&encoded.0, &mut out[..k])?;
+            return Ok(&out[..k]);
+        }
+        let key = self.0.standard()?;
+        let k = key.modulus_len_bytes();
         let h = params.digest.size();
         if out.len() < k || message.len() > k.saturating_sub(2 * h + 2) || k < 2 * h + 2 {
             return Err(Error::WrongLength);
@@ -179,8 +207,8 @@ impl OaepPublicKey {
         mgf1_xor(params.mgf1_digest, seed, db);
         mgf1_xor(params.mgf1_digest, db, seed);
         low::ct::secret_slice(em);
-        let value = PosInt::from_bytes_at_width(em, &self.0.0.n)?;
-        let ciphertext = low::ct::into_public(self.0.0.public_op_reduced(value));
+        let value = PosInt::from_bytes_at_width(em, &key.n)?;
+        let ciphertext = low::ct::into_public(key.public_op_reduced(value));
         let mut encoded_ciphertext = [0u8; MAX_PUBLIC_MODULUS_BYTES];
         let bytes = ciphertext.to_bytes(&mut encoded_ciphertext)?;
         out[..k].copy_from_slice(&bytes[bytes.len() - k..]);

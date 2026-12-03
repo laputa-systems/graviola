@@ -53,3 +53,13 @@ Pinned Node 26.14 accepts a request for 8193 bits; one observed output has an
 producer rejects both requests. Stock also accepts odd
 exponents 3, 65539, and 4294967295. The producer accepts the entire odd `u32`
 range from 3, subject to the size limit above.
+
+The experimental wide public-key path stores limbs and scratch in buffers sized
+from the public modulus. Length arithmetic is checked and allocations are
+fallible. The decoder's outer width bound is the signed-int generation argument
+of the pinned Node reference, not a claim that every size can be processed.
+Large keys can require substantial memory and quadratic arithmetic work; an
+operating system may overcommit memory despite a successful reservation. The
+8256-bit public-key path has interoperability tests, while wider sizes and
+resource behavior require further qualification. Private keys and generation
+retain the 8192-bit ceiling and the release gate above remains open.
