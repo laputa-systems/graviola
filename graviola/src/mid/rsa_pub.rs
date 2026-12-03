@@ -4,6 +4,12 @@
 use crate::error::Error;
 use crate::low;
 
+pub(crate) fn positive_exponent_bytes(exponent: u32) -> [u8; 5] {
+    let mut bytes = [0u8; 5];
+    bytes[1..].copy_from_slice(&exponent.to_be_bytes());
+    bytes
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct RsaPublicKey {
     pub(crate) n: RsaPosInt,

@@ -708,6 +708,19 @@ impl<'a, 's> Parser<'a> {
                 }
                 Ok(len)
             }
+            0x83 | 0x84 => {
+                let count = (len_byte & 0x7f) as usize;
+                let mut len = 0usize;
+                for _ in 0..count {
+                    let byte = self.one_byte()?;
+                    len = len.checked_mul(256)
+                        .and_then(|n| n.checked_add(byte as usize))
+                        .ok_or(Error::UnsupportedLargeObjectLength)?;
+                }
+                let minimum = if count == 3 { 0x1_0000 } else { 0x100_0000 };
+                if len < minimum { return Err(Error::NonCanonicalEncoding); }
+                Ok(len)
+            }
             _ => Err(Error::UnsupportedLargeObjectLength),
         }
     }
@@ -1239,9 +1252,28 @@ mod tests {
         assert_eq!(take_len(&[0x82, 0x01, 0x00]), Ok(0x100));
         assert_eq!(take_len(&[0x82, 0xff, 0xff]), Ok(0xffff));
 
-        // 0x83 and above: more than two length bytes, unsupported
-        assert_eq!(take_len(&[0x83]), Err(Error::UnsupportedLargeObjectLength));
+        // Three and four length bytes must use their shortest form.
+        assert_eq!(take_len(&[0x83]), Err(Error::UnexpectedEof));
+        assert_eq!(take_len(&[0x83, 0x01, 0x00]), Err(Error::UnexpectedEof));
+        assert_eq!(take_len(&[0x83, 0x00, 0xff, 0xff]), Err(Error::NonCanonicalEncoding));
+        assert_eq!(take_len(&[0x83, 0x01, 0x00, 0x00]), Ok(0x1_0000));
+        assert_eq!(take_len(&[0x83, 0xff, 0xff, 0xff]), Ok(0xff_ffff));
+        assert_eq!(take_len(&[0x84, 0x01, 0x00, 0x00]), Err(Error::UnexpectedEof));
+        assert_eq!(take_len(&[0x84, 0x00, 0xff, 0xff, 0xff]), Err(Error::NonCanonicalEncoding));
+        assert_eq!(take_len(&[0x84, 0x01, 0x00, 0x00, 0x00]), Ok(0x100_0000));
+        assert_eq!(take_len(&[0x84, 0xff, 0xff, 0xff, 0xff]), Ok(0xffff_ffff));
+        assert_eq!(take_len(&[0x85]), Err(Error::UnsupportedLargeObjectLength));
         assert_eq!(take_len(&[0xff]), Err(Error::UnsupportedLargeObjectLength));
+    }
+
+    #[test]
+    fn large_canonical_octet_string_is_bounded_by_input() {
+        let mut input = vec![0x04, 0x83, 0x01, 0x00, 0x00];
+        input.resize(5 + 65536, 0xa5);
+        assert_eq!(OctetString::from_bytes(&input).unwrap().as_octets().len(), 65536);
+        assert_eq!(OctetString::from_bytes(&input[..input.len() - 1]).unwrap_err(), Error::UnexpectedEof);
+        input[2] = 0;
+        assert_eq!(OctetString::from_bytes(&input).unwrap_err(), Error::NonCanonicalEncoding);
     }
 
     #[test]

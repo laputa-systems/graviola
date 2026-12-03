@@ -64,7 +64,8 @@ operating system may overcommit memory despite a successful reservation. The
 resource behavior require further qualification. The legacy `SigningKey`
 retains the 8192-bit ceiling and the release gate above remains open.
 
-The separate experimental `WideSigningKey` prototype generates and imports
+The separate `experimental-wide-rsa` feature exposes the experimental
+`WideSigningKey` prototype, which generates and imports
 request-sized private keys without changing the legacy `SigningKey` interface.
 Its fallible public-key projection and blinded PKCS#1 SHA-256 signing are
 implemented; RSA-PSS signing and private decryption are not. One generated
@@ -73,3 +74,5 @@ implemented; RSA-PSS signing and private decryption are not. One generated
 unqualified for production. Its allocation behavior follows the public-width
 limits above, and variable-time generation, validation, and operation paths
 still require independent cryptographic and side-channel assurance.
+Callers must impose their own resource limits on untrusted key widths before
+using this feature; the producer has no practical operational cap yet.

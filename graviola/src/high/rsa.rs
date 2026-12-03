@@ -11,7 +11,9 @@ use crate::high::{pkcs1, pkcs8};
 use crate::low::Entry;
 use crate::low::PosInt;
 use crate::low::zeroise;
-use crate::mid::rng::{RandomSource, SystemRandom};
+use crate::mid::rng::SystemRandom;
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
+use crate::mid::rng::RandomSource;
 use crate::mid::{rsa_priv, rsa_pub};
 
 // Keep the existing normal-width key inline so ordinary key imports do not
@@ -37,6 +39,7 @@ pub(super) struct WidePublicComponents {
 
 struct WideScratch(Vec<u64>);
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl WideScratch {
     fn generate_prime(bits: usize, words: usize, candidates: &mut dyn RandomSource,
                       witnesses: &mut dyn RandomSource) -> Result<Self, Error> {
@@ -141,6 +144,9 @@ impl WideScratch {
         }
     }
 
+}
+
+impl WideScratch {
     fn zero(words: usize) -> Result<Self, Error> {
         let mut buffer = Vec::new();
         buffer.try_reserve_exact(words).map_err(|_| Error::OutOfRange)?;
@@ -166,6 +172,7 @@ impl Drop for WidePublicComponents {
 
 // This is only an encoding intermediate, not a validated private key.
 // The caller must check all RSA relationships and primality before use.
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 struct WidePrivateComponents {
     public: WidePublicComponents,
     d: WideScratch,
@@ -176,11 +183,14 @@ struct WidePrivateComponents {
     iqmp: WideScratch,
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 struct WideSecretBytes(Vec<u8>);
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl Drop for WideSecretBytes {
     fn drop(&mut self) { zeroise(&mut self.0); }
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl WideScratch {
     fn from_positive_integer(value: &asn1::Integer<'_>, words: usize) -> Result<Self, Error> {
         if value.is_negative() { return Err(Error::OutOfRange); }
@@ -337,6 +347,7 @@ impl WideScratch {
     }
 }
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 impl WidePrivateComponents {
     // Experimental only: the caller must validate the key before using it.
     fn blinded_private_op_unqualified(&self, input: &[u8], output: &mut [u8], rng: &mut dyn RandomSource) -> Result<(), Error> {
@@ -529,7 +540,7 @@ impl WidePrivateComponents {
         let dp = self.dp.as_asn1_bytes()?;
         let dq = self.dq.as_asn1_bytes()?;
         let iqmp = self.iqmp.as_asn1_bytes()?;
-        let exponent = self.public.exponent.to_be_bytes();
+        let exponent = rsa_pub::positive_exponent_bytes(self.public.exponent);
         let key = pkix::RSAPrivateKey {
             version: pkix::Version::two_prime,
             modulus: asn1::Integer::new(&n.0),
@@ -621,7 +632,7 @@ impl WidePublicComponents {
             let offset = len - (index + 1) * 8;
             modulus[offset..offset + 8].copy_from_slice(&word.to_be_bytes());
         }
-        let exponent = self.exponent.to_be_bytes();
+        let exponent = rsa_pub::positive_exponent_bytes(self.exponent);
         let key = pkix::RSAPublicKey {
             modulus: asn1::Integer::new(&modulus),
             publicExponent: asn1::Integer::new(&exponent),
@@ -737,7 +748,7 @@ impl VerifyingKey {
         };
         let mut buffer = [0u8; rsa_pub::MAX_PUBLIC_MODULUS_BYTES + 1];
         let public_modulus = key.n.to_bytes_asn1(&mut buffer)?;
-        let public_exponent = key.e.to_be_bytes();
+        let public_exponent = rsa_pub::positive_exponent_bytes(key.e);
 
         let pub_key = pkix::RSAPublicKey {
             modulus: asn1::Integer::new(public_modulus),
@@ -917,9 +928,15 @@ impl VerifyingKey {
 /// This API is not qualified for production: generation and imported-key
 /// validation have secret-dependent behavior, and private operations require
 /// independent side-channel review. Memory and runtime grow with the public
-/// modulus width. Allocation failures are reported as `OutOfRange`.
+/// modulus width. Callers must bound untrusted widths before calling this API;
+/// allocation reservation cannot prevent operating-system overcommit failures.
+/// Allocation failures are reported as `OutOfRange`.
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
+#[cfg_attr(all(test, not(feature = "experimental-wide-rsa")), allow(unreachable_pub))]
 pub struct WideSigningKey(WidePrivateComponents);
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
+#[cfg_attr(all(test, not(feature = "experimental-wide-rsa")), allow(unreachable_pub))]
 impl WideSigningKey {
     /// Generate a key using the requested modulus width and odd public exponent.
     pub fn generate_with_parameters(bits: usize, exponent: u32) -> Result<Self, Error> {
@@ -939,11 +956,27 @@ impl WideSigningKey {
     }
 
     /// Decode and validate a PKCS#8 RSA private key.
+    ///
+    /// Trailing bytes are rejected. If a PKCS#8 v2 public key is present,
+    /// it must match the private key's public components.
     pub fn from_pkcs8_der(bytes: &[u8]) -> Result<Self, Error> {
         let _entry = Entry::new_secret();
-        pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, Some(asn1::Any::Null(asn1::Null)))
-            .or_else(|_| pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, None))
-            .and_then(|key| Self::from_pkcs1_der(key.private_key()))
+        pkix::OneAsymmetricKey::from_bytes(bytes).map_err(Error::Asn1Error)?;
+        let envelope = pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, Some(asn1::Any::Null(asn1::Null)))
+            .or_else(|_| pkcs8::Key::decode(bytes, &asn1::oid::rsaEncryption, None))?;
+        if let Some(public) = envelope.public_key() {
+            let public = pkix::RSAPublicKey::from_bytes(public).map_err(Error::Asn1Error)?;
+            let public = WidePublicComponents::decode(&public)?;
+            let private = pkix::RSAPrivateKey::from_bytes(envelope.private_key()).map_err(Error::Asn1Error)?;
+            let private_public = WidePublicComponents::decode(&pkix::RSAPublicKey {
+                modulus: private.modulus.clone(), publicExponent: private.publicExponent.clone(),
+            })?;
+            if public.exponent != private_public.exponent
+                || !crate::low::bignum_eq(&public.modulus, &private_public.modulus) {
+                return Err(KeyFormatError::MismatchedPkcs8PublicKey.into());
+            }
+        }
+        Self::from_pkcs1_der(envelope.private_key())
     }
 
     /// Encode the private key as PKCS#1 DER into `output`.
@@ -981,7 +1014,13 @@ impl WideSigningKey {
         })))
     }
 
+    /// Return the modulus length in bytes, which is also the signature length.
+    pub fn modulus_len_bytes(&self) -> usize { self.0.public.modulus_bytes }
+
     /// Sign a message using RSASSA-PKCS1-v1_5 with SHA-256.
+    ///
+    /// `signature` must have at least [`Self::modulus_len_bytes`] bytes.
+    /// Returns `WrongLength` when the buffer is too small.
     pub fn sign_pkcs1_sha256<'a>(&self, signature: &'a mut [u8], message: &[u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
         let k = self.0.public.modulus_bytes;
@@ -1464,6 +1503,23 @@ mod tests {
             key.public.public_op(&signature, &mut checked).unwrap();
             assert_eq!(checked.last(), Some(&42));
             assert!(checked[..checked.len() - 1].iter().all(|&byte| byte == 0));
+            if exponent == u32::MAX {
+                let key = WideSigningKey(key);
+                let mut pkcs1 = [0u8; 4096];
+                let pkcs1 = key.to_pkcs1_der(&mut pkcs1).unwrap();
+                let parsed = pkix::RSAPrivateKey::from_bytes(pkcs1).unwrap();
+                assert_eq!(parsed.publicExponent.as_usize().unwrap(), u32::MAX as usize);
+                let mut pkcs8 = [0u8; 4096];
+                let pkcs8 = key.to_pkcs8_der(&mut pkcs8).unwrap();
+                let inner = pkcs8::Key::decode(pkcs8, &asn1::oid::rsaEncryption, Some(asn1::Any::Null(asn1::Null))).unwrap();
+                assert_eq!(pkix::RSAPrivateKey::from_bytes(inner.private_key()).unwrap().publicExponent.as_usize().unwrap(), u32::MAX as usize);
+                let public = key.try_public_key().unwrap();
+                let mut spki = [0u8; 512];
+                let spki = public.to_spki_der(&mut spki).unwrap();
+                let public_info = pkix::SubjectPublicKeyInfo::from_bytes(spki).unwrap();
+                assert_eq!(pkix::RSAPublicKey::from_bytes(public_info.subjectPublicKey.as_octets()).unwrap().publicExponent.as_usize().unwrap(), u32::MAX as usize);
+                WideSigningKey::from_pkcs1_der(pkcs1).unwrap();
+            }
         }
         assert!(matches!(WidePrivateComponents::generate_unqualified(2047, 65537, &mut SystemRandom, &mut SystemRandom), Err(Error::OutOfRange)));
         assert!(matches!(WidePrivateComponents::generate_unqualified(2049, 2, &mut SystemRandom, &mut SystemRandom), Err(Error::OutOfRange)));
@@ -1478,6 +1534,7 @@ mod tests {
     #[test]
     fn request_sized_signing_api_roundtrip() {
         let key = WideSigningKey::generate_with_parameters(2049, 3).unwrap();
+        assert_eq!(key.modulus_len_bytes(), 257);
         let public = key.try_public_key().unwrap();
         let mut too_short = [0xa5u8; 32];
         assert!(key.to_pkcs1_der(&mut too_short).is_err());
@@ -1493,6 +1550,61 @@ mod tests {
         let der = key.to_pkcs8_der(&mut der).unwrap();
         let imported = WideSigningKey::from_pkcs8_der(der).unwrap();
         imported.try_public_key().unwrap().verify_pkcs1_sha256(&signature, b"request-sized key").unwrap();
+        let mut trailing = der.to_vec();
+        trailing.push(0);
+        assert!(matches!(WideSigningKey::from_pkcs8_der(&trailing), Err(Error::Asn1Error(asn1::Error::UnexpectedTrailingData))));
+        let mut private_der = [0u8; 4096];
+        let private_der = key.to_pkcs1_der(&mut private_der).unwrap();
+        let mut public_der = [0u8; 512];
+        let public_der = public.to_pkcs1_der(&mut public_der).unwrap();
+        let mut v2 = [0u8; 4096];
+        let envelope = pkcs8::Key::construct(private_der, Some(public_der), asn1::oid::rsaEncryption.clone(), Some(asn1::Any::Null(asn1::Null)));
+        let v2 = envelope.encode(&mut v2).unwrap();
+        WideSigningKey::from_pkcs8_der(v2).unwrap();
+        let mut mismatched_public = public_der.to_vec();
+        *mismatched_public.last_mut().unwrap() = 5;
+        let mut bad_v2 = [0u8; 4096];
+        let bad = pkcs8::Key::construct(private_der, Some(&mismatched_public), asn1::oid::rsaEncryption.clone(), Some(asn1::Any::Null(asn1::Null))).encode(&mut bad_v2).unwrap();
+        assert!(matches!(WideSigningKey::from_pkcs8_der(bad), Err(Error::KeyFormatError(KeyFormatError::MismatchedPkcs8PublicKey))));
+    }
+
+    #[test]
+    fn legacy_high_exponent_encodings_remain_positive() {
+        let key = SigningKey::generate_with_parameters(2048, u32::MAX).unwrap();
+        let mut private = [0u8; 4096];
+        let private = key.to_pkcs1_der(&mut private).unwrap();
+        assert_eq!(pkix::RSAPrivateKey::from_bytes(private).unwrap().publicExponent.as_usize().unwrap(), u32::MAX as usize);
+        let mut public = [0u8; 512];
+        let public = key.public_key().to_spki_der(&mut public).unwrap();
+        let spki = pkix::SubjectPublicKeyInfo::from_bytes(public).unwrap();
+        assert_eq!(pkix::RSAPublicKey::from_bytes(spki.subjectPublicKey.as_octets()).unwrap().publicExponent.as_usize().unwrap(), u32::MAX as usize);
+    }
+
+    #[test]
+    fn large_private_der_and_pkcs8_roundtrip_lengths() {
+        // Exercise the DER representation boundary without generating an
+        // enormous key or treating these synthetic components as a valid key.
+        let mut modulus = vec![0u8; 65537];
+        modulus[1] = 0x80;
+        modulus[65536] = 1;
+        let one = asn1::Integer::new(&[1]);
+        let exponent = asn1::Integer::new(&[3]);
+        let private = pkix::RSAPrivateKey {
+            version: pkix::Version::two_prime,
+            modulus: asn1::Integer::new(&modulus),
+            publicExponent: exponent,
+            privateExponent: one.clone(), prime1: one.clone(), prime2: one.clone(),
+            exponent1: one.clone(), exponent2: one.clone(), coefficient: one,
+        };
+        let mut pkcs1 = vec![0u8; 66000];
+        let len = private.encode(&mut asn1::Encoder::new(&mut pkcs1)).unwrap();
+        pkcs1.truncate(len);
+        let parsed = pkix::RSAPrivateKey::from_bytes(&pkcs1).unwrap();
+        assert_eq!(parsed.modulus.as_ref(), &modulus);
+        let mut wrapped = vec![0u8; 67000];
+        let wrapped = pkcs8::Key::construct(&pkcs1, None, asn1::oid::rsaEncryption.clone(), Some(asn1::Any::Null(asn1::Null))).encode(&mut wrapped).unwrap();
+        let parsed = pkix::OneAsymmetricKey::from_bytes(wrapped).unwrap();
+        assert_eq!(parsed.privateKey.as_octets(), pkcs1);
     }
 
     #[test]

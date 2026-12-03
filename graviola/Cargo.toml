@@ -12,6 +12,7 @@ rust-version = "1.89"
 [features]
 default = []
 __ctgrind = ["dep:crabgrind"]
+experimental-wide-rsa = []
 
 [dependencies]
 sha1 = { version = "=0.11.0", default-features = false, features = ["zeroize"] }

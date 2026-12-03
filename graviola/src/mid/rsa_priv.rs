@@ -9,6 +9,7 @@ use crate::mid::rng::RandomSource;
 mod generate;
 pub use generate::KeySize;
 
+#[cfg(any(test, feature = "experimental-wide-rsa"))]
 pub(crate) fn small_prime_product() -> &'static [u8] { generate::PRODUCT_OF_SMALL_PRIMES }
 
 enum InputOrder {
@@ -171,7 +172,7 @@ impl RsaPrivateKey {
         buffer: &'a mut RsaComponentsBuffer,
     ) -> Result<RsaComponents<'a>, Error> {
         let (public_modulus, buffer) = buffer.0.split_at_mut(MAX_PUBLIC_MODULUS_BYTES + 1);
-        let (public_exponent, buffer) = buffer.split_at_mut(4);
+        let (public_exponent, buffer) = buffer.split_at_mut(5);
         let (p, buffer) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
         let (q, buffer) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
         let (d, buffer) = buffer.split_at_mut(MAX_PUBLIC_MODULUS_BYTES + 1);
@@ -180,7 +181,7 @@ impl RsaPrivateKey {
         let (iqmp, _) = buffer.split_at_mut(MAX_PRIVATE_MODULUS_BYTES + 1);
 
         let public_modulus = self.public.n.to_bytes_asn1(public_modulus)?;
-        public_exponent.copy_from_slice(&self.public.e.to_be_bytes());
+        public_exponent.copy_from_slice(&super::rsa_pub::positive_exponent_bytes(self.public.e));
 
         let (key_p, key_q, key_dp, key_dq, key_iqmp) = match &self.input_order {
             InputOrder::Canonical => (&self.p, &self.q, &self.dp, &self.dq, &self.iqmp),
@@ -336,7 +337,7 @@ impl RsaComponentsBuffer {
         // public modulus and private exponent
         (MAX_PUBLIC_MODULUS_BYTES + 1) * 2 +
             // public exponent
-            4 +
+            5 +
             // private moduli and crt components
             (MAX_PRIVATE_MODULUS_BYTES + 1) * 5;
 }

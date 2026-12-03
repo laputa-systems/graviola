@@ -149,7 +149,9 @@ pub mod key_agreement {
 pub mod signing {
     /// RSA signatures.
     pub mod rsa {
-        pub use crate::high::rsa::{KeySize, SigningKey, VerifyingKey, WideSigningKey};
+        pub use crate::high::rsa::{KeySize, SigningKey, VerifyingKey};
+        #[cfg(feature = "experimental-wide-rsa")]
+        pub use crate::high::rsa::WideSigningKey;
         pub use crate::high::rsa_prehashed::{PssParameters, PssSignSalt, PssVerifySalt, SignatureDigest};
     }
 
