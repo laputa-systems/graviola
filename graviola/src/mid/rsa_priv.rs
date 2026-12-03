@@ -14,9 +14,12 @@ enum InputOrder {
     Swapped(Box<SecretRsaPosIntModP>),
 }
 
+// Keep the non-secret public key as a prefix so the drop contract can be
+// checked across the entire private portion of this structure.
+#[repr(C)]
 pub(crate) struct RsaPrivateKey {
-    input_order: InputOrder,
     public: RsaPublicKey,
+    input_order: InputOrder,
 
     p: SecretRsaPosIntModP,
     q: SecretRsaPosIntModP,
@@ -285,6 +288,9 @@ impl RsaPrivateKey {
 
 impl Drop for RsaPrivateKey {
     fn drop(&mut self) {
+        // Drop and erase the optional saved private coefficient before clearing
+        // its pointer. Automatic field drop still clears the remaining values.
+        self.input_order = InputOrder::Canonical;
         low::zeroise_value(&mut self.p0);
         low::zeroise_value(&mut self.q0);
     }

@@ -55,6 +55,9 @@ fn rsa() {
         rsa::SigningKey::from_pkcs1_der(include_bytes!("../src/high/rsa/rsa8192.der")).unwrap();
     let pub_key_size = size_of::<rsa::VerifyingKey>();
     check_zeroed_on_drop_bounded(Box::pin(rsa_priv), Bounds::SkipPrefix(pub_key_size));
+
+    let swapped = rsa::SigningKey::from_pkcs1_der(include_bytes!("fixtures/rsa-primes-swapped.der")).unwrap();
+    check_zeroed_on_drop_bounded(Box::pin(swapped), Bounds::SkipPrefix(pub_key_size));
 }
 
 #[test]
