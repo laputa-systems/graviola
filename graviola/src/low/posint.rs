@@ -173,10 +173,12 @@ impl<const N: usize> PosInt<N> {
         self.words[0] & 1 == 0
     }
 
+    #[cfg(test)]
     fn is_odd(&self) -> bool {
         !self.is_even()
     }
 
+    #[cfg(test)]
     pub(crate) fn is_zero(&self) -> bool {
         self.len_bits() == 0
     }
@@ -194,6 +196,7 @@ impl<const N: usize> PosInt<N> {
     /// Unlike `mod_inverse`, this function does not require `m` to be odd.
     ///
     /// Returns `None` if `self` and `m` are both even, or are zero.
+    #[cfg(test)]
     pub(crate) fn invert_vartime(&self, m: &Self) -> Option<Self> {
         // See https://github.com/mit-plv/fiat-crypto/blob/b4f94a230ea6d322318988724fdace4d5f0eaf69/src/Arithmetic/BinaryExtendedGCD.v
         // for details, which describes a variation on the algorithm in HAC
@@ -284,6 +287,7 @@ impl<const N: usize> PosInt<N> {
     }
 
     /// Returns `self` >> 1.
+    #[cfg(test)]
     pub(crate) fn shift_right_1(&self) -> Self {
         let mut r = Self::zero();
         r.used = self.used;
@@ -297,6 +301,21 @@ impl<const N: usize> PosInt<N> {
 
     fn as_mut_words(&mut self) -> &mut [u64] {
         &mut self.words[..self.used]
+    }
+
+    pub(crate) fn words_at_width(&self, width: usize) -> &[u64] {
+        &self.words[..width]
+    }
+
+    pub(crate) fn zero_at_width(width: usize) -> Self {
+        assert!(width <= N);
+        let mut result = Self::zero();
+        result.used = width;
+        result
+    }
+
+    pub(crate) fn words_at_width_mut(&mut self) -> &mut [u64] {
+        self.as_mut_words()
     }
 
     /// This is `as_words()`, but taking the length of `len`.
@@ -814,6 +833,7 @@ impl<const N: usize> PosInt<N> {
 
     /// Computes (`self` + `b`) >> 1
     #[must_use]
+    #[cfg(test)]
     pub(crate) fn add_shift_right_1(&self, b: &Self) -> Self {
         let mut tmp = Self::zero();
         let carry = low::bignum_add(&mut tmp.words, self.as_words(), b.as_words());
@@ -831,6 +851,7 @@ impl<const N: usize> PosInt<N> {
 
     /// Computes `self` + `b` mod `m`
     #[must_use]
+    #[cfg(test)]
     pub(crate) fn add_mod(&self, b: &Self, m: &Self) -> Self {
         let mut r = Self::zero();
         r.used = m.used;

@@ -88,20 +88,16 @@ pub(super) fn generate_key_with_parameters(
         let (p, q) = if q.less_than(&p) { (p, q) } else { (q, p) };
 
         let n: super::RsaPosIntModN = PosInt::mul(&p, &q);
-        let e = PosInt::word(exponent.into());
-
         let one = PosInt::one();
         let p_1: super::RsaPosIntModP = p.sub(&one);
         let q_1: super::RsaPosIntModP = q.sub(&one);
-        let phi = PosInt::mul(&p_1, &q_1);
+        let phi: super::RsaPosIntD = PosInt::mul(&p_1, &q_1);
 
-        let d = match e.invert_vartime(&phi) {
-            Some(d) => d,
-            None => {
-                // e and phi are not coprime; discard both primes and retry.
-                continue;
-            }
-        };
+        let width = bits.div_ceil(64);
+        let mut d = super::RsaPosIntD::zero_at_width(width);
+        if !super::invert_public_exponent(exponent, phi.words_at_width(width), d.words_at_width_mut())? {
+            continue;
+        }
 
         let iqmp = q.mod_inverse(&p);
         let dp = d.reduce_even(&p_1);
@@ -475,7 +471,7 @@ mod tests {
             let key = generate_key_with_parameters(bits, exponent, &mut SystemRandom, &mut SystemRandom).unwrap();
             let public = key.public_key();
             assert_eq!(public.n.len_bits(), bits);
-            assert!(public.e.equals(&crate::low::PosInt::word(exponent.into())));
+            assert!(public.e.equals(&PosInt::word(exponent.into())));
         }
     }
 

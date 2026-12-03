@@ -64,6 +64,7 @@ impl WideScratch {
         }
     }
 
+    #[cfg(test)]
     fn copy(&self) -> Result<Self, Error> {
         let mut copy = Self::zero(self.0.len())?;
         copy.0.copy_from_slice(&self.0);
@@ -82,18 +83,21 @@ impl WideScratch {
         Ok(result)
     }
 
+    #[cfg(test)]
     fn add_mod(&self, other: &Self, modulus: &Self) -> Result<Self, Error> {
         let mut result = Self::zero(self.0.len())?;
         crate::low::bignum_modadd(&mut result.0, &self.0, &other.0, &modulus.0);
         Ok(result)
     }
 
+    #[cfg(test)]
     fn shr_one(&self) -> Result<Self, Error> {
         let mut result = Self::zero(self.0.len())?;
         crate::low::bignum_shr_small(&mut result.0, &self.0, 1);
         Ok(result)
     }
 
+    #[cfg(test)]
     fn add_shr_one(&self, other: &Self) -> Result<Self, Error> {
         let mut sum = Self::zero(self.0.len())?;
         let carry = crate::low::bignum_add(&mut sum.0, &self.0, &other.0);
@@ -104,6 +108,7 @@ impl WideScratch {
 
     // Request-sized adaptation of PosInt::invert_vartime; no new inverse
     // algorithm is introduced. Its variable-time behavior remains gated.
+    #[cfg(test)]
     fn invert_vartime(&self, modulus: &Self) -> Result<Option<Self>, Error> {
         if self.0.len() != modulus.0.len() || self.0.is_empty() { return Err(Error::WrongLength); }
         let words = self.0.len();
@@ -438,11 +443,8 @@ impl WidePrivateComponents {
             let pm1 = p.sub(&one)?;
             let qm1 = q.sub(&one)?;
             let phi = pm1.product(&qm1)?;
-            let e = WideScratch::word(phi.0.len(), exponent.into())?;
-            let Some(wide_d) = e.invert_vartime(&phi)? else { continue; };
-            if wide_d.0[words..].iter().any(|&word| word != 0) { return Err(Error::OutOfRange); }
             let mut d = WideScratch::zero(words)?;
-            d.0.copy_from_slice(&wide_d.0[..words]);
+            if !rsa_priv::invert_public_exponent(exponent, &phi.0[..words], &mut d.0)? { continue; }
             let dp = d.reduce_even(&pm1)?;
             let dq = d.reduce_even(&qm1)?;
             let mut iqmp = WideScratch::zero(words)?;

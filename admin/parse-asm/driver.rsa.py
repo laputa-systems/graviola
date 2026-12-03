@@ -675,3 +675,27 @@ if __name__ == "__main__":
             rust_decl="fn bignum_shr_small(z: &mut [u64], x: &[u64], c: u8)",
         )
         parse_file(input, d)
+
+    for source, target, architecture in [
+        ("arm", "aarch64", Architecture_aarch64),
+        ("x86", "x86_64", Architecture_amd64),
+    ]:
+        with (
+            open(f"../../thirdparty/s2n-bignum/{source}/generic/bignum_cdiv.S") as input,
+            open(f"../../graviola/src/low/{target}/bignum_cdiv.rs", "w") as output,
+        ):
+            d = RustDriver(output, architecture)
+            d.emit_rust_function(
+                "bignum_cdiv",
+                parameter_map=[
+                    ("inout", "z.len() => ret" if source == "arm" else "z.len() => _"),
+                    ("inout", "z.as_mut_ptr() => _"),
+                    ("inout", "x.len() => _"),
+                    ("inout", "x.as_ptr() => _"),
+                    ("inout", "m => _"),
+                ],
+                return_map=None if source == "arm" else ("out", "ret"),
+                return_value=("u64", "ret", "ret"),
+                rust_decl="fn bignum_cdiv(z: &mut [u64], x: &[u64], m: u64) -> u64",
+            )
+            parse_file(input, d)

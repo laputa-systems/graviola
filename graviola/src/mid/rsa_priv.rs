@@ -7,7 +7,10 @@ use crate::low;
 use crate::mid::rng::RandomSource;
 
 mod generate;
+mod inverse;
 pub use generate::KeySize;
+
+pub(crate) use inverse::invert_public_exponent;
 
 #[cfg(any(test, feature = "experimental-wide-rsa"))]
 pub(crate) fn small_prime_product() -> &'static [u8] { generate::PRODUCT_OF_SMALL_PRIMES }
