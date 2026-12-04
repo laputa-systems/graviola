@@ -1,6 +1,6 @@
 # graviola (laputa-systems fork)
 
-Fork of [ctz/graviola](https://github.com/ctz/graviola), a Rust cryptography library built on formally verified assembly. The upstream [README](README.md) describes the library. `main` differs from upstream only in CI, the `Makefile`, the pinned toolchain and the dropped RSA benchmark comparator. Library changes live on topic branches; see the roadmap.
+Fork of [ctz/graviola](https://github.com/ctz/graviola), a Rust cryptography library built on formally verified assembly. The upstream [README](README.md) describes the library. `main` differs from upstream only in CI, the `Makefile`, the pinned toolchain, the dropped RSA benchmark comparator, the optional OpenSSL benchmark dependency and the rustls 0.23.47 lock update. Library changes live on topic branches; see the roadmap.
 
 - Test: `make test` (`cargo test --workspace`). CI runs it on arm64 and x86_64 Linux.
 - Lint: `make lint` (clippy on all targets, warnings denied).

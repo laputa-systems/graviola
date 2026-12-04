@@ -4,7 +4,7 @@ This is the single plan for this repository: all current and future work, and th
 
 ## Status
 
-- **State:** idle. No campaign is active; `main` carries only the fork's CI, Makefile and toolchain changes and the dropped RSA benchmark comparator.
+- **State:** idle. No campaign is active; `main` carries only the fork's CI, Makefile, toolchain, benchmark-dependency and rustls 0.23.47 lock changes, and the dropped RSA benchmark comparator.
 - **Unmerged fork work** lives on branches, each with its consumer:
   - `twice-hiae`: HiAE and HiAE-MAC on AArch64 NEON/AES and x86-64 AES-NI, on top of `laputa/main`. Pinned by `vpn` (`Cargo.toml`, `bench/rust-crypto`, `harness/crypto-diff`).
   - `laputa/main`: the three `fix/*` branches plus the `chacha20-poly1305@openssh.com` AEAD for SSH.
@@ -16,7 +16,7 @@ This is the single plan for this repository: all current and future work, and th
 
 **Trigger and scope.** The 2026 NSA/ONCD/CISA statements accelerate post-quantum migration and also say the discoveries do not currently present an immediate and widespread threat. They do not publish attack details or establish that a named curve is broken. Treat claims that P-256 or Curve25519 are broken or substantially weakened as serious interpretation, not settled fact. Migrate controlled connections while preserving that distinction.
 
-**Current fork position.** `main` implements and prefers standardized hybrid `X25519MLKEM768` before `X25519`, `P256`, and `P384`; the implementation is compiled normally rather than hidden behind an omitted feature. The fork contains current upstream plus ten fork commits and is not behind upstream, so no upstream advisory fix is waiting to be pulled. TLS 1.2 remains enabled. RSA, ECDSA P-256/P-384, and Ed25519 authentication remain; ML-DSA is absent. Hybrid key exchange protects the session secret but not authentication. Keep X25519 inside the standardized hybrid: the construction remains secure when at least one component remains secure, so a standalone X25519 weakness does not automatically defeat the hybrid.
+**Current fork position.** `main` implements and prefers standardized hybrid `X25519MLKEM768` before `X25519`, `P256`, and `P384`; the implementation is compiled normally rather than hidden behind an omitted feature. The fork was level with upstream on 2026-12-02. Upstream has since added four commits that `main` lacks, including one that moves P-384 ahead of X25519 in the classical order. Run `git rev-list --count main..upstream/main` before assuming no upstream fix is waiting. TLS 1.2 remains enabled. RSA, ECDSA P-256/P-384, and Ed25519 authentication remain; ML-DSA is absent. Hybrid key exchange protects the session secret but not authentication. Keep X25519 inside the standardized hybrid: the construction remains secure when at least one component remains secure, so a standalone X25519 weakness does not automatically defeat the hybrid.
 
 **Sequence:**
 
