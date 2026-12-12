@@ -418,14 +418,7 @@ impl<C: Curve> VerifyingKey<C> {
 }
 
 fn hash_to_scalar<C: Curve>(hash: &[u8]) -> Result<C::Scalar, Error> {
-    // TODO: drop this into C::Scalar for cases where a right shift
-    // is required.
-    let hash = if hash.len() > C::Scalar::LEN_BYTES {
-        &hash[..C::Scalar::LEN_BYTES]
-    } else {
-        hash
-    };
-    Ok(C::Scalar::from_bytes_reduced(hash))
+    Ok(C::Scalar::from_hash(hash))
 }
 
 fn write_fixed(out: &mut [u8], mut value: &[u8]) -> Result<(), Error> {

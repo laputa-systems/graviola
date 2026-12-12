@@ -5,6 +5,7 @@ use crate::Error;
 use crate::high::asn1;
 use crate::mid::p256;
 use crate::mid::p384;
+use crate::mid::util;
 use crate::mid::rng::RandomSource;
 
 /// A generalisation of elliptic curves for use with ECDSA.
@@ -86,6 +87,22 @@ pub trait Scalar<C: Curve + ?Sized> {
     /// Length of an encoded scalar.
     const LEN_BYTES: usize;
 
+    /// Bit length of the curve's subgroup order.
+    const ORDER_BITS: usize;
+
+    /// Convert a digest to the ECDSA integer representative.
+    ///
+    /// This takes the leftmost `ORDER_BITS` from the digest and reduces that
+    /// integer modulo the curve order, as RFC 6979 requires.
+    fn from_hash(hash: &[u8]) -> Self
+    where
+        Self: Sized,
+    {
+        let mut bits = [0u8; MAX_SCALAR_LEN];
+        let truncated = util::bits2int(hash, Self::ORDER_BITS, &mut bits);
+        Self::from_bytes_reduced(truncated)
+    }
+
     /// Decode a scalar from `bytes`.
     ///
     /// `bytes` may be larger or smaller than the size of `n`: excess bytes
@@ -117,8 +134,8 @@ mod private {
     pub trait Sealed {}
 }
 
-// enough for p384
-pub(crate) const MAX_SCALAR_LEN: usize = 48;
+// enough for P-521
+pub(crate) const MAX_SCALAR_LEN: usize = 66;
 pub(crate) const MAX_UNCOMPRESSED_PUBLIC_KEY_LEN: usize = 97;
 
 /// This is the elliptic curve "P-256".
@@ -193,6 +210,7 @@ impl PublicKey<P256> for p256::PublicKey {
 
 impl Scalar<P256> for p256::Scalar {
     const LEN_BYTES: usize = Self::BYTES;
+    const ORDER_BITS: usize = 256;
 
     fn from_bytes_checked(bytes: &[u8]) -> Result<Self, Error> {
         Self::from_bytes_checked(bytes)
@@ -283,6 +301,7 @@ impl PublicKey<P384> for p384::PublicKey {
 
 impl Scalar<P384> for p384::Scalar {
     const LEN_BYTES: usize = Self::BYTES;
+    const ORDER_BITS: usize = 384;
 
     fn from_bytes_checked(bytes: &[u8]) -> Result<Self, Error> {
         Self::from_bytes_checked(bytes)
