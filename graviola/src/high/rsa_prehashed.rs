@@ -3,7 +3,7 @@
 use crate::Error;
 use crate::high::oaep::{OaepDigest, mgf1_xor};
 use crate::high::pkcs1;
-use crate::high::rsa::{SigningKey, VerifyingKey};
+use crate::high::rsa::{PublicKey, SigningKey, VerifyingKey, wide_bytes};
 use crate::low::{self, Entry, PosInt};
 use crate::mid::rng::{RandomSource, SystemRandom};
 use crate::mid::rsa_pub::MAX_PUBLIC_MODULUS_BYTES;
@@ -216,7 +216,22 @@ impl VerifyingKey {
     /// The output is written only after the encoding has been validated.
     pub fn recover_pkcs1_message<'a>(&self, signature: &[u8], out: &'a mut [u8]) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_public();
-        let k = self.0.modulus_len_bytes();
+        if let PublicKey::Wide(key) = &self.0 {
+            let k = self.modulus_len_bytes();
+            if signature.is_empty() || signature.len() > k { return Err(Error::BadSignature); }
+            let mut encoded = wide_bytes(k)?;
+            key.public_op(signature, &mut encoded).map_err(|_| Error::BadSignature)?;
+            if encoded[0] != 0 || encoded[1] != 1 { return Err(Error::BadSignature); }
+            let Some(end) = encoded[2..].iter().position(|&byte| byte != 0xff).map(|n| n + 2) else {
+                return Err(Error::BadSignature);
+            };
+            if end < 10 || encoded[end] != 0 { return Err(Error::BadSignature); }
+            let message = &encoded[end + 1..];
+            if out.len() < message.len() { return Err(Error::WrongLength); }
+            out[..message.len()].copy_from_slice(message);
+            return Ok(&out[..message.len()]);
+        }
+        let k = self.standard()?.modulus_len_bytes();
         if signature.is_empty() || signature.len() > k { return Err(Error::BadSignature); }
         let mut normalized = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         normalized.0[k - signature.len()..k].copy_from_slice(signature);
@@ -237,7 +252,16 @@ impl VerifyingKey {
     pub fn verify_pkcs1_prehashed(&self, digest: SignatureDigest, hash: &[u8], signature: &[u8]) -> Result<(), Error> {
         let _entry = Entry::new_public();
         validate_hash(digest, hash)?;
-        let k = self.0.modulus_len_bytes();
+        if let PublicKey::Wide(key) = &self.0 {
+            let k = self.modulus_len_bytes();
+            if signature.len() != k { return Err(Error::BadSignature); }
+            let mut actual = wide_bytes(k)?;
+            key.public_op(signature, &mut actual).map_err(|_| Error::BadSignature)?;
+            let mut expected = wide_bytes(k)?;
+            pkcs1::encode_pkcs1_sig(&mut expected, digest.digest_info(), hash);
+            return if low::ct_equal(&actual, &expected) { Ok(()) } else { Err(Error::BadSignature) };
+        }
+        let k = self.standard()?.modulus_len_bytes();
         let mut actual = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         self.decode_signature(signature, k, &mut actual.0)?;
         let mut expected = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
@@ -255,7 +279,15 @@ impl VerifyingKey {
     pub fn verify_pss_prehashed_with_mgf1(&self, params: PssParameters, hash: &[u8], signature: &[u8], salt: PssVerifySalt) -> Result<(), Error> {
         let _entry = Entry::new_public();
         validate_hash(params.digest, hash)?;
-        let (k, em_len, mask) = modulus_and_em_len(self.0.n.len_bits())?;
+        if let PublicKey::Wide(key) = &self.0 {
+            let (k, em_len, mask) = modulus_and_em_len(key.modulus_bits())?;
+            if signature.len() != k { return Err(Error::BadSignature); }
+            let mut encoded = wide_bytes(k)?;
+            key.public_op(signature, &mut encoded).map_err(|_| Error::BadSignature)?;
+            if encoded[..k - em_len].iter().any(|&byte| byte != 0) { return Err(Error::BadSignature); }
+            return emsa_pss_verify(params, hash, salt, mask, &mut encoded[k - em_len..]);
+        }
+        let (k, em_len, mask) = modulus_and_em_len(self.standard()?.n.len_bits())?;
         let mut encoded = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         self.decode_signature(signature, k, &mut encoded.0)?;
         if encoded.0[..k - em_len].iter().any(|&byte| byte != 0) { return Err(Error::BadSignature); }
@@ -265,7 +297,7 @@ impl VerifyingKey {
     fn decode_signature(&self, signature: &[u8], k: usize, out: &mut [u8; MAX_PUBLIC_MODULUS_BYTES]) -> Result<(), Error> {
         if signature.len() != k { return Err(Error::BadSignature); }
         let value = PosInt::from_bytes(signature).map_err(|_| Error::BadSignature)?;
-        let decoded = self.0.public_op(value).map_err(|_| Error::BadSignature)?;
+        let decoded = self.standard()?.public_op(value).map_err(|_| Error::BadSignature)?;
         let mut bytes = Erased([0u8; MAX_PUBLIC_MODULUS_BYTES]);
         let bytes = decoded.to_bytes(&mut bytes.0)?;
         if bytes.len() < k { return Err(Error::BadSignature); }
