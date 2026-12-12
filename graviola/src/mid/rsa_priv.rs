@@ -9,6 +9,8 @@ use crate::mid::rng::RandomSource;
 mod generate;
 pub use generate::KeySize;
 
+pub(crate) fn small_prime_product() -> &'static [u8] { generate::PRODUCT_OF_SMALL_PRIMES }
+
 enum InputOrder {
     Canonical,
     Swapped(Box<SecretRsaPosIntModP>),
