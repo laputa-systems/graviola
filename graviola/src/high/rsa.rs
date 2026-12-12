@@ -13,6 +13,14 @@ use crate::low::zeroise;
 use crate::mid::rng::SystemRandom;
 use crate::mid::{rsa_priv, rsa_pub};
 
+fn digest_info(digest: &hash::HashOutput) -> &'static [u8] {
+    match digest {
+        hash::HashOutput::Sha256(_) => pkcs1::DIGESTINFO_SHA256,
+        hash::HashOutput::Sha384(_) => pkcs1::DIGESTINFO_SHA384,
+        hash::HashOutput::Sha512(_) => pkcs1::DIGESTINFO_SHA512,
+    }
+}
+
 /// An RSA verification public key.
 ///
 /// Keys supported by this library have public moduli between
@@ -44,6 +52,24 @@ impl VerifyingKey {
         let pub_key = rsa_pub::RsaPublicKey::new(n, e)?;
 
         Ok(Self(pub_key))
+    }
+
+    /// Decodes an RSA public key from SubjectPublicKeyInfo DER.
+    ///
+    /// Requires the rsaEncryption identifier with absent or NULL parameters.
+    pub fn from_spki_der(bytes: &[u8]) -> Result<Self, Error> {
+        let decoded = pkix::SubjectPublicKeyInfo::from_bytes(bytes).map_err(Error::Asn1Error)?;
+        if decoded.algorithm.algorithm != asn1::oid::rsaEncryption
+            || !matches!(decoded.algorithm.parameters, None | Some(asn1::Any::Null(asn1::Null)))
+        {
+            return Err(crate::error::KeyFormatError::MismatchedSpkiAlgorithm.into());
+        }
+        Self::from_pkcs1_der(decoded.subjectPublicKey.as_octets())
+    }
+
+    /// Returns the public modulus length in bytes.
+    pub fn modulus_len_bytes(&self) -> usize {
+        self.0.modulus_len_bytes()
     }
 
     /// Encodes this RSA verification key in SubjectPublicKeyInfo DER format.
@@ -131,6 +157,27 @@ impl VerifyingKey {
         let _entry = Entry::new_public();
         let hash = hash::Sha512::hash(message);
         self._verify_pkcs1(signature, pkcs1::DIGESTINFO_SHA512, hash.as_ref())
+    }
+
+    /// Verifies a PKCS#1 v1.5 signature against a completed SHA-2 digest.
+    ///
+    /// Returns `Error::BadSignature` when the signature does not match.
+    pub fn verify_pkcs1_digest(&self, signature: &[u8], digest: &hash::HashOutput) -> Result<(), Error> {
+        let _entry = Entry::new_public();
+        self._verify_pkcs1(signature, digest_info(digest), digest.as_ref())
+    }
+
+    /// Verifies an existing PKCS#1 v1.5 signature over a legacy SHA-1 digest.
+    ///
+    /// SHA-1 does not provide collision resistance. Use this only when reading
+    /// an existing format that requires SHA-1 signatures.
+    pub fn verify_legacy_pkcs1_sha1_digest(
+        &self,
+        signature: &[u8],
+        digest: &[u8; 20],
+    ) -> Result<(), Error> {
+        let _entry = Entry::new_public();
+        self._verify_pkcs1(signature, pkcs1::DIGESTINFO_SHA1, digest)
     }
 
     fn _verify_pkcs1(
@@ -509,6 +556,18 @@ impl SigningKey {
     ) -> Result<&'a [u8], Error> {
         let _entry = Entry::new_secret();
         self._sign_pss::<hash::Sha512>(signature, message)
+    }
+
+    /// Signs a completed SHA-2 digest using PKCS#1 v1.5.
+    ///
+    /// Returns the written signature or `Error::OutOfRange` if the buffer is too small.
+    pub fn sign_pkcs1_digest<'a>(
+        &self,
+        signature: &'a mut [u8],
+        digest: &hash::HashOutput,
+    ) -> Result<&'a [u8], Error> {
+        let _entry = Entry::new_secret();
+        self._sign_pkcs1(signature, digest_info(digest), digest.as_ref())
     }
 
     fn _sign_pkcs1<'a>(
