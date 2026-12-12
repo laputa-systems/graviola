@@ -9,6 +9,13 @@ This is the single plan for this repository: all current and future work, and th
   - `twice-hiae`: HiAE and HiAE-MAC on AArch64 NEON/AES and x86-64 AES-NI, on top of `laputa/main`. Pinned by `vpn` (`Cargo.toml`, `bench/rust-crypto`, `harness/crypto-diff`).
   - `laputa/main`: the three `fix/*` branches plus the `chacha20-poly1305@openssh.com` AEAD for SSH.
   - `fix/avx512-register-wipe`, `fix/cpu-gate-bmi2-popcnt`, `fix/zeroise-secret-temporaries`: single-commit fixes, candidates for upstream.
+  - Pinned by consumers at exact revisions (their draft PRs into `laputa/main` were closed on 2026-12-12; the branches are the deliverable):
+    - `fix/apk-streaming-digests` → `fix/p521-package-signatures` (`6fe15f8c`): apk-tools `stuf148/graviola`, which the Stuff musl image builds.
+    - `fix/apk-streaming-digests` → `feat/sha2-truncated` → `feat/sha3-hmac` → `feat/shake-incremental`, all contained in `fix/rsa-service-compat` (`af681b3c`): python-build.
+    - `feat/openssh-aes256-ctr` (`822589dc`, head `56f9baa6`): libssh2 `feat/graviola-ed25519-files` at `891fed4`, which the Stuff musl image builds.
+  - Parked, consumer paused:
+    - `feat/openssh-gcm-ffi` → `feat/openssh-x25519-ffi` → `feat/openssh-ed25519-ffi` → `feat/openssh-chachapoly-ffi` → `feat/openssh-strict-chacha`: C facade for a Graviola-backed OpenSSH interop peer (ssh-build SSHB-8). Draft PRs #16, #17 and #18 stay open until that peer resumes.
+    - `feat/rsa-wide-private`, `feat/rsa-wide-private-v2` and `park/node-prime`: wide-RSA private-key and primality work for node-build's paused OpenSSL-free campaign. Each RSA branch ends with an untested `wip(rsa)` commit holding the uncommitted work found on 2026-12-12.
 - **Next slice:** decide whether to resume the full migration campaign. The easy Graviola rustls update and Manganese truth-in-advertising repair are on `main`; the strict policy, consumer rollout, and authentication design remain unstarted.
 
 
