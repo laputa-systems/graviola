@@ -192,6 +192,15 @@ impl<'a> Ghash<'a> {
         }
     }
 
+    pub(crate) fn from_bytes(table: &'a GhashTable, bytes: [u8; 16]) -> Self {
+        // SAFETY: this crate requires SSE2 and SSSE3, and bytes has 16 readable bytes.
+        let current = unsafe {
+            let input = _mm_loadu_si128(bytes.as_ptr().cast());
+            _mm_shuffle_epi8(input, BYTESWAP)
+        };
+        Self { table, current }
+    }
+
     /// Input `bytes` to the computation.
     ///
     /// `bytes` is zero-padded, if required.

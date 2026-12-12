@@ -19,6 +19,11 @@ impl ChaCha20Poly1305 {
         Self { key }
     }
 
+    /// Start incremental encryption. The nonce must be unique for this key.
+    pub fn into_encryptor(self, nonce: &[u8; 12], aad: &[u8]) -> Result<ChaCha20Poly1305Encryptor, Error> {
+        ChaCha20Poly1305Encryptor::new(self.key, nonce, aad)
+    }
+
     /// Encrypt the given message.
     ///
     /// On entry, `cipher_inout` contains the plaintext of the message.
@@ -123,6 +128,79 @@ impl ChaCha20Poly1305 {
 impl Drop for ChaCha20Poly1305 {
     fn drop(&mut self) {
         zeroise(&mut self.key);
+    }
+}
+
+/// Incremental ChaCha20-Poly1305 encryption of one message.
+pub struct ChaCha20Poly1305Encryptor {
+    key: [u8; 32],
+    nonce: [u8; 16],
+    stream: [u8; 128],
+    stream_used: usize,
+    poly: Option<Poly1305>,
+    aad_len: u64,
+    data_len: u64,
+}
+
+impl ChaCha20Poly1305Encryptor {
+    /// Start one message. The nonce must be unique for the key.
+    /// Returns `OutOfRange` if the AAD length cannot be represented.
+    pub fn new(key: [u8; 32], nonce: &[u8; 12], aad: &[u8]) -> Result<Self, Error> {
+        let aad_len = u64::try_from(aad.len()).map_err(|_| Error::OutOfRange)?;
+        let _entry = Entry::new_secret();
+        let mut full_nonce = [0u8; 16];
+        full_nonce[4..].copy_from_slice(nonce);
+        let mut chacha = ChaCha20::new(&key, &full_nonce);
+        let mut poly_key = [0u8; 32];
+        chacha.cipher(&mut poly_key);
+        let mut poly = Poly1305::new(&poly_key);
+        zeroise(&mut poly_key);
+        poly.add_bytes(aad);
+        let padding = (16 - aad.len() % 16) % 16;
+        poly.add_bytes(&[0u8; 16][..padding]);
+        full_nonce[..4].copy_from_slice(&1u32.to_le_bytes());
+        Ok(Self { key, nonce: full_nonce, stream: [0; 128], stream_used: 128,
+                  poly: Some(poly), aad_len, data_len: 0 })
+    }
+
+    /// Encrypt bytes in place. Returns `OutOfRange` before the counter wraps.
+    pub fn update(&mut self, data: &mut [u8]) -> Result<(), Error> {
+        let len = u64::try_from(data.len()).map_err(|_| Error::OutOfRange)?;
+        let total = self.data_len.checked_add(len).ok_or(Error::OutOfRange)?;
+        if total > ((1u64 << 32) - 1) * 64 { return Err(Error::OutOfRange); }
+        let _entry = Entry::new_secret();
+        for byte in data.iter_mut() {
+            if self.stream_used == 128 {
+                self.stream.fill(0);
+                ChaCha20::new(&self.key, &self.nonce).cipher(&mut self.stream);
+                let next = u32::from_le_bytes(self.nonce[..4].try_into().unwrap()).wrapping_add(2);
+                self.nonce[..4].copy_from_slice(&next.to_le_bytes());
+                self.stream_used = 0;
+            }
+            *byte ^= self.stream[self.stream_used];
+            self.stream_used += 1;
+        }
+        self.poly.as_mut().unwrap().add_bytes(data);
+        self.data_len = total;
+        Ok(())
+    }
+
+    /// Finish the message and return its authentication tag.
+    pub fn finish(mut self) -> [u8; 16] {
+        let _entry = Entry::new_secret();
+        let mut poly = self.poly.take().unwrap();
+        let padding = ((16 - self.data_len % 16) % 16) as usize;
+        poly.add_bytes(&[0u8; 16][..padding]);
+        poly.add_bytes(&self.aad_len.to_le_bytes());
+        poly.add_bytes(&self.data_len.to_le_bytes());
+        poly.finish()
+    }
+}
+
+impl Drop for ChaCha20Poly1305Encryptor {
+    fn drop(&mut self) {
+        zeroise(&mut self.key);
+        zeroise(&mut self.stream);
     }
 }
 

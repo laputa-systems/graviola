@@ -90,6 +90,15 @@ impl Poly1305 {
     }
 }
 
+impl Drop for Poly1305 {
+    fn drop(&mut self) {
+        crate::low::zeroise(&mut self.h);
+        crate::low::zeroise(&mut self.r);
+        crate::low::zeroise(&mut self.s);
+        self.bw.clear();
+    }
+}
+
 fn read64(bytes: &[u8]) -> u64 {
     u64::from_le_bytes(bytes.try_into().unwrap())
 }

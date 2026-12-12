@@ -23,6 +23,10 @@ impl<'a> Ghash<'a> {
         Self { table, current: 0 }
     }
 
+    pub(crate) fn from_bytes(table: &'a GhashTable, bytes: [u8; 16]) -> Self {
+        Self { table, current: u128::from_be_bytes(bytes) }
+    }
+
     /// Input `bytes` to the computation.
     ///
     /// `bytes` is zero-padded, if required.
