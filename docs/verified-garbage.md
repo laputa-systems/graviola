@@ -638,6 +638,47 @@ cases:
   `vg-qual/` (not the production `rustls-graviola/`) and supports only the
   overlapping subset (X25519, P-256, P-384; no ML-KEM/hybrid groups).
 
+## 10. Glue and timing review, and Node-build fit (2026-12-20)
+
+A read-only review of verified-garbage 0.1.1 from the Cargo registry. It covered the source and the shipped machine code: 4.58 MB of x86-64 and 419,721 AArch64 words. The Lean sources were not re-checked; that remains the first open gate.
+
+**Unsafe glue.** The crate has 340 `unsafe {}` blocks and 5 `unsafe fn`:
+
+- About 320 call a generated `_auto` asm dispatcher.
+- 3 are `slice::from_raw_parts` (`rsa/scratch.rs:45,52`, `aead/aes_gcm.rs:622`), and about 6 are `Box::from_raw` in atomic pools (`rsa/precomputed.rs`, `rsa/scratch.rs`).
+- 2 are `assume_init` (`aes_gcm.rs:650,656`).
+- The rest are `_mm_getcsr/_mm_setcsr` and `Dit::assume`. There are no Rust SIMD intrinsics and no transmutes.
+
+The proofs hold only if each caller meets the asm preconditions: exact lengths and length relations, about 20 on one RSA call; non-overlapping writable buffers; valid round counts and streaming counters; a stack-depth bound of up to 5,824 bytes below the return address; and the default MXCSR. CPU feature detection (`verified-garbage-cpu/src/detect.rs`) is trusted, not proved. These sites were spot-checked and found correct: AES-GCM, the ChaCha20 counter and maximum length, the HKDF limit, RSA key loading and the X25519 zero secret. No memory-safety bug was found. The largest x86-64 frame is 3,848 B, inside one guard page.
+
+**Defects to report upstream** (minor, none memory-unsafe):
+
+1. `detect.rs:416-417` reports AVX512IFMA and AVX512VL without checking AVX512F. Three Ed25519-verify feature sets also omit F (`asm-x86_64/src/ed25519.rs:7,430,853`), so a VM that hides F gets SIGILL.
+2. `dit.rs:14-15` says only AArch64 has a timing mode. Intel DOITM exists and is never read, set or warned about.
+3. `zeroize.rs:19-23` says the verified functions leave stack residue, while the asm docs say they leave none.
+
+**Timing.** The proofs show that the instruction and address trace does not depend on secrets. That each instruction's latency is data-independent is assumed. The code has no `div` and no gathers. Vendor gaps:
+
+- Intel CPUs with SHA512 extensions take `VSHA512*` paths for HMAC-SHA384 and Ed25519 signing. Those instructions are not on Intel's DOIT list.
+- AMD Zen, the production host's CPU, has no cited vendor basis.
+- Linux AArch64 enables DIT without the barrier used on Apple targets.
+- GoFetch-style prefetchers on M1/M2 are not addressed.
+- Spectre is out of scope.
+
+Unkeyed hashes run without DIT, which is acceptable for the provider's transcript hashing. The `cpu-features-env` feature that vg-qual enables for benchmarks lets `VG_CPU_FEATURES` steer dispatch, so it must stay off in production.
+
+**Compared with Graviola:** Graviola has 338 `unsafe` blocks and the same AArch64 DIT approach, and its AES-GCM and SHA code are unverified intrinsics. VG proves more, but its unverified glue is about as large and its vendor timing gaps are of the same kind.
+
+**Before production adoption:**
+
+1. Re-check the Lean proofs independently without the prebuilt cache, and reproduce the Lean-to-asm emission check.
+2. Get owner-accepted written sign-off on each timing gap above, or force the uncovered paths off.
+3. Add an executable glue check: Miri or sanitizer runs of the public APIs, and fuzzing of RSA key loading and streaming AEAD across lengths.
+4. Keep `cpu-features-env` off, and report defects 1 to 3 upstream (this needs owner consent; it is not yet filed).
+5. Run the Linux arm64 and macOS gates.
+
+**Node-build fit.** Node-build main (871e0f84) still builds `deps/openssl` in. The OpenSSL-free work is on `product/x25519-engine-integration`, which still links about 392 OpenSSL symbols. The biggest groups are `EVP_` (120), `X509_` (72) and `OSSL_` (34). VG would cover only the primitive rows: hashes, HMAC/HKDF, AEADs, AES-CBC, PBKDF2, scrypt, Argon2, ECDH/ECDSA/X25519/Ed25519 and RSA sign. Most of these Graviola plus RustCrypto already cover on that branch. VG has nothing for what keeps OpenSSL linked: X.509, PEM/DER/PKCS8 key encodings, TLS context and the RNG. VG therefore does not shorten the path to an OpenSSL-free Node. The path is finishing that branch's R1/U1 steps. VG can follow later as a primitive swap behind the Graviola seam, which also points to adopting individual primitives rather than replacing the provider.
+
 ## 8. Decision
 
 **Experiment further.** Do not migrate Graviola's default provider yet. The
