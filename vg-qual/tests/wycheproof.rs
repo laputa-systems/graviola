@@ -15,7 +15,7 @@ use verified_garbage::rsa::{self, pss, BigUint};
 
 fn load(name: &str) -> Value {
     let path = format!(
-        "{}/testdata/wycheproof/{name}",
+        "{}/../thirdparty/wycheproof/testvectors_v1/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));

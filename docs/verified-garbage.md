@@ -26,7 +26,7 @@ and the Rust glue around the verified primitives is unverified.
 | `verified-garbage-cpu` | 0.1.1 | `1c525878f891679d9038e88335468580e580b34638ea9042389993e013b45abe` |
 | `rustls` | `=0.24.0-dev.3` | `e7378b5d914866a2f4314e852d1d54293aea3f5781f1191841821c63f7ef6af7` |
 | `graviola` | path `graviola/` (0.4.5) | workspace path dependency |
-| Wycheproof vectors | C2SP/wycheproof commit `d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9` | 12 files under `vg-qual/testdata/wycheproof/` |
+| Wycheproof vectors | C2SP/wycheproof commit `d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9` | 12 files read from the `thirdparty/wycheproof` submodule (`testvectors_v1/`), same commit |
 | Verified Garbage proofs/TCB (read-only review) | upstream tag `v/0.1.1` | `.work/tmp/vg-repo/verified-garbage-v-0.1.1` (scratch) |
 
 The complete graph is pinned by `vg-qual/Cargo.lock`; the hashes above are its
@@ -56,7 +56,6 @@ checksums for the provider crates and rustls.
   - `src/bin/{vg,graviola}_{client,server}.rs`, `src/bin/bench.rs`
   - `tests/wycheproof.rs`, `tests/tls_matrix.rs`
   - `certs/{ecdsa-p256,ecdsa-p384,ed25519,rsa-2048}/{ca.cert,end.fullchain,end.key}`
-  - `testdata/wycheproof/*.json` (3.1 MiB, pinned vectors)
 - `docs/verified-garbage.md` (this record).
 
 `graviola/`, `rustls-graviola/`, and `graviola-bench/` were not modified.
@@ -368,7 +367,7 @@ obscured by host noise and by Graviola's own implementation choices.
 
 Vectors are pinned from C2SP/wycheproof commit
 `d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9` (12 JSON files in
-`vg-qual/testdata/wycheproof/`). The harness also includes a direct FIPS 180-4
+`thirdparty/wycheproof/testvectors_v1/`). The harness also includes a direct FIPS 180-4
 KAT for SHA-256 and SHA-384 (empty and `abc` inputs), because the selected
 Wycheproof files do not include standalone SHA-2 digest vectors; SHA-2 is also
 exercised inside the HMAC, ECDSA and RSA vectors.
