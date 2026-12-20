@@ -640,7 +640,7 @@ cases:
 
 ## 10. Glue and timing review, and Node-build fit (2026-12-20)
 
-A read-only review of verified-garbage 0.1.1 from the Cargo registry. It covered the source and the shipped machine code: 4.58 MB of x86-64 and 419,721 AArch64 words. The Lean sources were not re-checked; that remains the first open gate.
+A read-only review of verified-garbage 0.1.1 from the Cargo registry. It covered the source and the shipped machine code: 4.58 MB of x86-64 and 419,721 AArch64 words. The Lean sources were not re-checked in that review; see "Lean proof reproduction" below.
 
 **Unsafe glue.** The crate has 340 `unsafe {}` blocks and 5 `unsafe fn`:
 
@@ -671,13 +671,50 @@ Unkeyed hashes run without DIT, which is acceptable for the provider's transcrip
 
 **Before production adoption:**
 
-1. Re-check the Lean proofs independently without the prebuilt cache, and reproduce the Lean-to-asm emission check.
+1. ~~Re-check the Lean proofs independently without the prebuilt cache, and reproduce the Lean-to-asm emission check.~~ Done; see "Lean proof reproduction" below.
 2. Get owner-accepted written sign-off on each timing gap above, or force the uncovered paths off.
 3. Add an executable glue check: Miri or sanitizer runs of the public APIs, and fuzzing of RSA key loading and streaming AEAD across lengths.
 4. Keep `cpu-features-env` off, and report defects 1 to 3 upstream (this needs owner consent; it is not yet filed).
 5. Run the Linux arm64 and macOS gates.
 
 **Node-build fit.** Node-build main (871e0f84) still builds `deps/openssl` in. The OpenSSL-free work is on `product/x25519-engine-integration`, which still links about 392 OpenSSL symbols. The biggest groups are `EVP_` (120), `X509_` (72) and `OSSL_` (34). VG would cover only the primitive rows: hashes, HMAC/HKDF, AEADs, AES-CBC, PBKDF2, scrypt, Argon2, ECDH/ECDSA/X25519/Ed25519 and RSA sign. Most of these Graviola plus RustCrypto already cover on that branch. VG has nothing for what keeps OpenSSL linked: X.509, PEM/DER/PKCS8 key encodings, TLS context and the RNG. VG therefore does not shorten the path to an OpenSSL-free Node. The path is finishing that branch's R1/U1 steps. VG can follow later as a primitive swap behind the Graviola seam, which also points to adopting individual primitives rather than replacing the provider.
+
+### Lean proof reproduction (2026-12-20)
+
+Result: **reproduced.** The Lean proofs of verified-garbage 0.1.1 check on an independent toolchain with no prebuilt cache, and the emitter regenerates every shipped asm source byte for byte.
+
+**Source.** Tag `v/0.1.1` of `https://github.com/pyca/verified-garbage` peels to commit `5e994175760f86828b6b6b503ad7bd97ba4969dc` (tree `cc26966cfdee7e6ac476149ed43979a825406b9e`, "Version 0.1.1 (#7205)"). It is the same hash as the crate's `.cargo_vcs_info.json`. It was fetched at depth 1 into `.work/tmp/vg-lean/src`, which is untrusted, and only `lake` and `lean` ran in it. The checkout stayed clean.
+
+**Pins.**
+
+- `lean/lean-toolchain` is `leanprover/lean4:v4.36.0`. Lean is 4.36.0 (commit 611c117b), Lake 5.0.0, and elan 4.5.0 (36ddaff58), all from GitHub releases.
+- Release sha256: `lean-4.36.0-linux.tar.zst` is `2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb`, and `elan-x86_64-unknown-linux-gnu.tar.gz` is `797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4`. Both matched the GitHub release digests. The toolchain was unpacked into the elan home as the project's CI does, so elan fetched nothing.
+- The dependencies are as locked in `lake-manifest.json`: mathlib4 `fc4f59e5` (tag v4.36.0), batteries, aesop, Qq, plausible, importGraph, proofwidgets, LeanSearchClient and Cli. Lake cloned them with git and every revision matched the manifest. No `lake exe cache get` and no Mathlib or Lake cache download. The only downloads were the two releases above, the dependency git clones, the Debian libc6 (below) and the Debian Packages index.
+- The host is Alpine (musl) and the Lean toolchain is glibc. The toolchain's bundled glibc 2.26 is a link sysroot only, and it is too old to run its own clang (GLIBC_2.30 required). The host's /lib64 is empty. I ran every lean/lake process under `bwrap` with a read-only /lib64 holding the Debian bookworm `libc6_2.36-9+deb12u14_amd64.deb` (sha256 `ba4f88f7...b4fbedf`, taken from the bookworm Packages index) and `LD_LIBRARY_PATH=/lib64`. This glibc is an environment dependency, not part of the proof check. The first attempt with glibc 2.26 failed at the first clang call and its `.lake/build` was deleted before the real run.
+
+**Commands and results.** Each ran inside `doas smolrunners-launcher --cgroup /sys/fs/cgroup/experimental/bench/vg-lean --memory-max 16G --`, with `taskset -c 0-15` and `nice -n 10`. Lake has no `-j` option, so 16 CPUs bounded it. The host load average was 45 to 52 throughout from other work.
+
+| Check | Command, in `lean/` | Result | Time |
+| --- | --- | --- | --- |
+| Full proof build | `lake build --log-level=warning` | pass: "Build completed successfully (41110 jobs)", no warnings or errors | 2179 s (36 min 19 s) |
+| Emission check | `lake env lean --run Emit.lean --check` | pass, exit 0; axiom, compiler-override, `Spec/` origin and `Api` audits passed in all four parts | 19 s |
+| Regeneration | `lake env lean --run Emit.lean <new dir>` | exit 0; 5548 `src/*.rs` and 4305 `assembly/*.s` files | 7 s |
+| Negative control | `--check` on a copy with `// tampered` appended to `x86_64/src/x25519.rs` | exit 1, "x25519.rs is out of date" | 6 s |
+
+The build covered 18,138 VerifiedGarbage modules, 200 VerifiedGarbageTest modules and 1,788 Mathlib modules. The `.lake` directory is 23.2 GB. The cgroup memory peak reached the 16 GiB limit, mostly reclaimable page cache: 55,586 `memory.max` events and no OOM kill.
+
+**Comparison with the shipped crates.** The six `.crate` files in the cargo cache match the sha256 checksums in vg-qual's `Cargo.lock`. For each crate I compared `sha256sum` of every file in the regenerated `src/` with the same file from the `.crate`. All 5548 files are identical, and the file sets are equal. The checkout's `crates/` also matches.
+
+| Crate | `src` files | Mismatches | Digest of the sorted per-file sha256 list (first 12 hex) |
+| --- | ---: | ---: | --- |
+| verified-garbage-asm-aarch64 | 1021 | 0 | 3e1c3a4d0e97 |
+| verified-garbage-asm-arm | 881 | 0 | d3b02a00cf82 |
+| verified-garbage-asm-powerpc64le | 714 | 0 | eae9dffdb779 |
+| verified-garbage-asm-riscv64 | 704 | 0 | 23822105e66d |
+| verified-garbage-asm-x86 | 754 | 0 | 087db0892987 |
+| verified-garbage-asm-x86_64 | 1474 | 0 | e28fda4468fa |
+
+**Not covered.** The assembly `.s` files are not published in the crates, so they were not compared. The Rust crates outside `verified-garbage-asm-*` (`verified-garbage`, `-cpu`, `rustls-verified-garbage`) are unverified glue and were not part of this check. The check trusts what the README says is trusted: `TCB/` and each `Spec/`, `Emit.lean`, the Lean kernel and the toolchain (the same pinned release run here). Nothing here re-reviewed those. The ISA models and CPU feature detection are unchanged from section 5. This is a re-run of upstream's own check on a machine we control, not a review of the TCB. Scratch (`.work/tmp/vg-lean`, `vg-lean-tools`) is kept for reproduction.
 
 ## 8. Decision
 
