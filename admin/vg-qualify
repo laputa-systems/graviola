@@ -12,7 +12,8 @@
 # With no GATE it runs every gate that can run here. A gate that cannot (no
 # container runtime for ctgrind, no Lean toolchain for provenance) is reported
 # SKIP, and the exit status is non-zero unless it is named in
-# VG_QUALIFY_ALLOW_SKIP. Environment:
+# VG_QUALIFY_ALLOW_SKIP. A gate with nothing to check on this architecture exits
+# 78 and is reported N/A, which is not a pass and not a failure. Environment:
 #   VG_QUAL_WORK         scratch directory (default .work/tmp/vg-hardening)
 #   VG_QUALIFY_ALLOW_SKIP  space-separated gates whose SKIP is acceptable
 #   VG_PROVENANCE_FETCH  1 lets the provenance gate download the pinned Lean
@@ -40,22 +41,38 @@ for g in "$@"; do
     case " $gates " in *" $g "*) ;; *) echo "unknown gate: $g (see --list)" >&2; exit 2 ;; esac
 done
 
+# tests_ran COMMAND...: runs a cargo test command, and fails unless it passed
+# and ran at least one test, so that a filter which matches nothing is a failure.
+tests_ran() {
+    log=$VG_QUAL_WORK/tests-ran.$$
+    rc=0
+    "$@" >"$log" 2>&1 || rc=$?
+    cat "$log"
+    [ $rc = 0 ] || return $rc
+    awk '/^test result: ok\. [1-9][0-9]* passed/ { found = 1 } END { exit !found }' "$log" || {
+        echo "no test ran: $*" >&2
+        return 1
+    }
+}
+
 gate_wycheproof() {
-    cargo test -p graviola --features verified-garbage --test wycheproof
+    tests_ran cargo test -p graviola --features verified-garbage --test wycheproof
 }
 gate_differential() {
-    cargo test -p graviola --features verified-garbage --lib -- differential matches_verified_garbage matches_graviola
+    for filter in differential matches_verified_garbage matches_graviola; do
+        tests_ran cargo test -p graviola --features verified-garbage --lib -- "$filter" || return 1
+    done
 }
 gate_zeroization() {
-    cargo test -p graviola --features verified-garbage --test zeroing
+    tests_ran cargo test -p graviola --features verified-garbage --test zeroing
 }
 gate_cpu_state() {
-    cargo test -p graviola --features verified-garbage --test cpu_state
+    tests_ran cargo test -p graviola --features verified-garbage --test cpu_state
 }
 gate_dispatch_controls() {
-    cargo test -p graviola --features verified-garbage --test dispatch_controls &&
-        cargo test -p graviola --release --features verified-garbage --test dispatch_controls &&
-        cargo test -p graviola --test dispatch_controls
+    tests_ran cargo test -p graviola --features verified-garbage --test dispatch_controls &&
+        tests_ran cargo test -p graviola --release --features verified-garbage --test dispatch_controls &&
+        tests_ran cargo test -p graviola --test dispatch_controls
 }
 gate_hardening() {
     sh "$here/vg/hardening.sh" --vg padded || return 1
@@ -107,6 +124,8 @@ for g in "$@"; do
     set -e
     if [ $rc = 0 ]; then
         status=ok
+    elif [ $rc = 78 ]; then
+        status=N/A
     elif [ $rc = 77 ]; then
         status=SKIP
         allowed_skip "$g" || failed=1

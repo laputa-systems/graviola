@@ -169,7 +169,10 @@ fi
 
 # 2. Landing pads at every indirect-branch target.
 objdump=llvm-objdump
-command -v "$objdump" >/dev/null 2>&1 || objdump=objdump
+if ! command -v "$objdump" >/dev/null 2>&1; then
+    objdump=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ { print $2 }')/bin/llvm-objdump
+    [ -x "$objdump" ] || objdump=objdump
+fi
 "$objdump" -d --no-show-raw-insn "$vbin" >"$work/vg.$vg.$target.dis"
 readelf -rW "$vbin" 2>/dev/null | awk '/RELATIVE/ { print $NF }' >"$work/vg.$vg.$target.relative"
 nm "$vbin" | awk '$2 ~ /^[tT]$/ && $3 ~ /^_R/ { print $1 " " $3 }' >"$work/vg.$vg.$target.syms"

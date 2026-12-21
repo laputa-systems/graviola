@@ -34,11 +34,23 @@ mkdir -p "$work"
 fail=0
 export CARGO_BUILD_RUSTC_WRAPPER=
 
-forcing() { # manifest, tree args... -> prints the forcing features found in the graph
+capture() { # log, command... -> runs the command, exits unless it succeeded
+    log=$1
+    shift
+    rc=0
+    "$@" >"$log" 2>&1 || rc=$?
+    [ "$rc" = 0 ] || {
+        tail -n 20 "$log" >&2
+        echo "vg/features: FAIL: $* exited $rc" >&2
+        exit 1
+    }
+}
+
+forcing() { # manifest, tree args... -> sets found to the forcing features in the graph
     manifest=$1
     shift
-    cargo tree --manifest-path "$manifest" --target "$target" -e features -i verified-garbage-cpu "$@" 2>&1 |
-        awk '/feature "(env|cpu-features-env)"/ { gsub(/^[^a-z]*/, ""); print }' | sort -u
+    capture "$work/tree.log" cargo tree --manifest-path "$manifest" --target "$target" -e features -i verified-garbage-cpu "$@"
+    found=$(awk '/feature "(env|cpu-features-env)"/ { gsub(/^[^a-z]*/, ""); print }' "$work/tree.log" | sort -u)
 }
 
 expect() { # label, want (absent|present), found
@@ -56,15 +68,14 @@ expect() { # label, want (absent|present), found
 }
 
 echo "== cargo tree -e features on admin/vg-consumer ($target)"
-expect "graviola alone, normal and build edges" absent \
-    "$(cd "$root" && cargo tree --manifest-path graviola/Cargo.toml --target "$target" -e normal,build,features --features verified-garbage -i verified-garbage-cpu 2>&1 |
-        awk '/feature "(env|cpu-features-env)"/ { gsub(/^[^a-z]*/, ""); print }' | sort -u)"
-expect "consumer package, normal and build edges" absent \
-    "$(forcing "$consumer/Cargo.toml" -p vg-consumer --features verified-garbage -e normal,build)"
-expect "consumer package with its dev-dependency (control)" present \
-    "$(forcing "$consumer/Cargo.toml" -p vg-consumer --features verified-garbage -e normal,build,dev)"
-expect "workspace-wide build (control)" present \
-    "$(forcing "$consumer/Cargo.toml" --workspace --features vg-consumer/verified-garbage -e normal,build)"
+forcing "$root/graviola/Cargo.toml" -e normal,build,features --features verified-garbage
+expect "graviola alone, normal and build edges" absent "$found"
+forcing "$consumer/Cargo.toml" -p vg-consumer --features verified-garbage -e normal,build
+expect "consumer package, normal and build edges" absent "$found"
+forcing "$consumer/Cargo.toml" -p vg-consumer --features verified-garbage -e normal,build,dev
+expect "consumer package with its dev-dependency (control)" present "$found"
+forcing "$consumer/Cargo.toml" --workspace --features vg-consumer/verified-garbage -e normal,build
+expect "workspace-wide build (control)" present "$found"
 
 rm -rf "$work/resolver1"
 mkdir -p "$work/resolver1"
@@ -74,16 +85,16 @@ mv "$work/resolver1/Cargo.toml.new" "$work/resolver1/Cargo.toml"
 awk -v g="$root/graviola" '{ sub(/path = "..\/..\/..\/graviola"/, "path = \"" g "\""); print }' "$work/resolver1/app/Cargo.toml" >"$work/resolver1/app/Cargo.toml.new"
 mv "$work/resolver1/app/Cargo.toml.new" "$work/resolver1/app/Cargo.toml"
 
-compiled() { # manifest, tag -> forcing features rustc is given when the consumer package alone is checked
+compiled() { # manifest, tag -> sets found to the forcing features rustc is given when the consumer package alone is checked
     rm -rf "$work/compiled-$2"
-    CARGO_TARGET_DIR=$work/compiled-$2 cargo check --release --manifest-path "$1" --target "$target" \
-        -p vg-consumer --features verified-garbage -v 2>&1 |
-        awk '/Running.*crate-name verified_garbage/ { while (match($0, /feature="(env|cpu-features-env)"/)) { print substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH) } }' | sort -u
+    capture "$work/check-$2.log" env CARGO_TARGET_DIR="$work/compiled-$2" cargo check --release --manifest-path "$1" --target "$target" \
+        -p vg-consumer --features verified-garbage -v
+    found=$(awk '/Running.*crate-name verified_garbage/ { while (match($0, /feature="(env|cpu-features-env)"/)) { print substr($0, RSTART, RLENGTH); $0 = substr($0, RSTART + RLENGTH) } }' "$work/check-$2.log" | sort -u)
 }
-expect "resolver 2, rustc invocations for the consumer package alone" absent \
-    "$(compiled "$consumer/Cargo.toml" r2)"
-expect "resolver 1, rustc invocations for the consumer package alone (control: cargo tree cannot see this)" present \
-    "$(compiled "$work/resolver1/Cargo.toml" r1)"
+compiled "$consumer/Cargo.toml" r2
+expect "resolver 2, rustc invocations for the consumer package alone" absent "$found"
+compiled "$work/resolver1/Cargo.toml" r1
+expect "resolver 1, rustc invocations for the consumer package alone (control: cargo tree cannot see this)" present "$found"
 
 echo "== release builds"
 build() { # target dir, args...

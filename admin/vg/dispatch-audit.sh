@@ -14,6 +14,8 @@
 # consumer again with verified-garbage's SHA-384 also in use, and fails unless
 # the audit finds the instruction there.
 #
+# Exits 78 (not applicable, not a pass) on an architecture whose list is empty.
+#
 # usage: vg/dispatch-audit.sh
 set -eu
 
@@ -34,6 +36,11 @@ fail=0
 awk -v a="$arch" '$1 == a { print $2 }' "$here/forbidden-instructions" >"$work/forbidden"
 nforbidden=$(wc -l <"$work/forbidden" | tr -d ' ')
 
+objdump=llvm-objdump
+if ! command -v "$objdump" >/dev/null 2>&1; then
+    objdump=$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ { print $2 }')/bin/llvm-objdump
+fi
+
 audit() { # label, features, want (absent|present)
     label=$1
     features=$2
@@ -45,7 +52,7 @@ audit() { # label, features, want (absent|present)
         exit 1
     }
     bin=$work/target-$label/$target/release/vg-consumer
-    llvm-objdump -d --no-show-raw-insn "$bin" >"$work/$label.dis"
+    "$objdump" -d --no-show-raw-insn "$bin" >"$work/$label.dis"
     awk -v list="$work/forbidden" '
         BEGIN { while ((getline m < list) > 0) bad[m] = 1 }
         /^[ \t]+[0-9a-f]+:/ {
@@ -68,8 +75,8 @@ audit() { # label, features, want (absent|present)
 
 echo "== forbidden instructions in linked binaries ($target)"
 if [ "$nforbidden" = 0 ]; then
-    echo "  no forbidden instruction listed for $arch: nothing to audit"
-    exit 0
+    echo "  no forbidden instruction listed for $arch: not applicable" >&2
+    exit 78
 fi
 audit adopted verified-garbage absent
 audit control sha384-control present
