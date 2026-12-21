@@ -159,10 +159,9 @@ dependencies = [
 [[package]]
 name = "verified-garbage-asm-aarch64"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "318040d8f445a454ebf715023011eba4607b0d0497303f034cea442e96b70948"
 dependencies = [
  "verified-garbage-cpu",
+ "vg-asm-real-aarch64",
 ]
 
 [[package]]
@@ -223,6 +222,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vg-asm-real-aarch64"
+version = "0.1.1"
+dependencies = [
+ "verified-garbage-cpu",
+]
+
+[[package]]
 name = "vg-boundary"
 version = "0.0.0"
 dependencies = [
@@ -230,6 +236,7 @@ dependencies = [
  "libc",
  "proptest",
  "verified-garbage",
+ "verified-garbage-asm-aarch64",
  "verified-garbage-asm-x86_64",
  "verified-garbage-cpu",
 ]

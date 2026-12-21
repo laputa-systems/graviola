@@ -5,14 +5,19 @@ edition = "2024"
 publish = false
 license = "Apache-2.0"
 
-# A workspace of its own: excluded from Graviola's, and patching
-# verified-garbage-asm-x86_64 with the checking shim.
+# A workspace of its own: excluded from Graviola's, and patching the
+# verified-garbage-asm crate of the host architecture with the checking shim.
 [workspace]
 
 [dependencies]
-verified-garbage-asm-x86_64 = "=0.1.1"
 verified-garbage-cpu = "=0.1.1"
 libc = "0.2"
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+vg_asm = { package = "verified-garbage-asm-x86_64", version = "=0.1.1" }
+
+[target.'cfg(target_arch = "aarch64")'.dependencies]
+vg_asm = { package = "verified-garbage-asm-aarch64", version = "=0.1.1" }
 
 [dev-dependencies]
 verified-garbage = "=0.1.1"
@@ -21,10 +26,15 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 
 [patch.crates-io]
 verified-garbage-asm-x86_64 = { path = "shim" }
+verified-garbage-asm-aarch64 = { path = "shim-aarch64" }
 
 [profile.dev]
 opt-level = 1
 
 [profile.dev.package.vg-asm-real]
+opt-level = 0
+codegen-units = 16
+
+[profile.dev.package.vg-asm-real-aarch64]
 opt-level = 0
 codegen-units = 16

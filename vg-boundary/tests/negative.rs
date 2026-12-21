@@ -3,13 +3,18 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use verified_garbage_asm_x86_64::dispatch;
+use vg_asm::dispatch;
 use verified_garbage_cpu::Dit;
 
 fn dit() -> Dit<'static> {
     // SAFETY: these calls handle only public test data.
     unsafe { Dit::assume() }
 }
+
+#[cfg(target_arch = "x86_64")]
+const GCM_CTX_WORDS: usize = 129;
+#[cfg(target_arch = "aarch64")]
+const GCM_CTX_WORDS: usize = 49;
 
 /// The panic message of `f`, which must panic.
 fn violation(f: impl FnOnce()) -> String {
@@ -72,7 +77,7 @@ fn rejects_a_written_buffer_that_overlaps_another() {
 
 #[test]
 fn rejects_a_partial_in_place_overlap() {
-    let ctx = [0u64; 129];
+    let ctx = [0u64; GCM_CTX_WORDS];
     let nonce = [0u8; 12];
     let mut buf = [0u8; 65];
     let mut tag = [0u8; 16];

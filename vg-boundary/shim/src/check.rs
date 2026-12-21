@@ -190,6 +190,17 @@ pub fn stack(f: usize, b: usize, regions: &[Region], names: &[&str], depth: usiz
     }
 }
 
+/// The contract's wrap-around clause: no buffer may run past the end of the
+/// address space.
+pub fn no_wrap(f: usize, b: usize, regions: &[Region], names: &[&str]) {
+    for n in names {
+        let r = find(f, regions, n);
+        if r.start().checked_add(r.len).is_none() {
+            violation(f, b, format_args!("`{n}` wraps around the address space"));
+        }
+    }
+}
+
 pub fn value(f: usize, b: usize, ok: Option<bool>) {
     match ok {
         Some(true) => {}

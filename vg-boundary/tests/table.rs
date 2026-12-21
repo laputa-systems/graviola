@@ -3,7 +3,11 @@
 
 #[test]
 fn table_is_current() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/preconditions.md");
+    let path = if cfg!(target_arch = "aarch64") {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/preconditions-aarch64.md")
+    } else {
+        concat!(env!("CARGO_MANIFEST_DIR"), "/preconditions.md")
+    };
     let want = vg_boundary::table();
     if std::env::var_os("VG_BOUNDARY_BLESS").is_some() {
         std::fs::write(path, &want).unwrap();

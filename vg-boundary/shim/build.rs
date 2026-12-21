@@ -89,9 +89,14 @@ impl Plan {
 fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     println!("cargo:rerun-if-env-changed=VG_ASM_REAL");
-    let real = env::var_os("VG_ASM_REAL")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| manifest.join("../../.work/vg-boundary/vg-asm-real"));
+    let real = env::var_os("VG_ASM_REAL").map(PathBuf::from).unwrap_or_else(|| {
+        let package = if env::var("CARGO_PKG_NAME").is_ok_and(|n| n.ends_with("aarch64")) {
+            "vg-asm-real-aarch64"
+        } else {
+            "vg-asm-real"
+        };
+        manifest.join("../../.work/vg-boundary").join(package)
+    });
     let dispatch = real.join("src/dispatch");
     println!("cargo:rerun-if-changed={}", dispatch.display());
     let mut files: Vec<PathBuf> = fs::read_dir(&dispatch)
@@ -263,8 +268,11 @@ fn plan(f: &Fun, b: &str) -> Plan {
     if let Some(p) = plan_memory(f, b) {
         return p;
     }
-    if b.contains("may overlap the return address") || b.contains("must not overlap the return address") {
+    if b.contains("bytes of stack below") {
         return plan_stack(b);
+    }
+    if b.contains("wrap around the end of the address space") {
+        return plan_wrap(b);
     }
     if b.contains("must not overlap") {
         return plan_disjoint(f, b);
@@ -404,14 +412,21 @@ fn plan_stack(b: &str) -> Plan {
     let cut = b.find(" may overlap").or_else(|| b.find(" must not overlap")).unwrap();
     let names: Vec<String> = ticked(&b[..cut]).iter().map(|n| clean_name(n)).collect();
     let depth = b
-        .split(" or the ")
-        .nth(1)
-        .and_then(|t| t.split(" bytes of stack below it").next())
+        .split(" bytes of stack below")
+        .next()
+        .and_then(|t| t.rsplit(' ').next())
         .and_then(|n| n.replace(',', "").parse::<u64>().ok())
-        .unwrap_or(0);
+        .expect("the stack clause names a depth");
     let mut p = Plan::new(Kind::Stack, Status::Checked);
     let list: Vec<String> = names.iter().map(|n| format!("{n:?}")).collect();
     p.code.push(format!("crate::check::stack(F, B, &regions, &[{}], {depth});", list.join(", ")));
+    p
+}
+
+fn plan_wrap(b: &str) -> Plan {
+    let list: Vec<String> = ticked(b).iter().map(|n| format!("{:?}", clean_name(n))).collect();
+    let mut p = Plan::new(Kind::Stack, Status::Checked);
+    p.code.push(format!("crate::check::no_wrap(F, B, &regions, &[{}]);", list.join(", ")));
     p
 }
 
