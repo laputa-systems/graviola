@@ -37,18 +37,6 @@ fn rsa2048_pkcs1_sha256_sign(c: &mut Criterion) {
         })
     });
 
-    group.bench_function("rustcrypto", |b| {
-        use rsa::pkcs1::DecodeRsaPrivateKey;
-        use rsa::signature::Signer;
-        let key = rsa::pkcs1v15::SigningKey::<sha2::Sha256>::new(
-            rsa::RsaPrivateKey::from_pkcs1_der(private_key).unwrap(),
-        );
-
-        b.iter(|| {
-            black_box(key.sign(message));
-        });
-    });
-
     group.bench_function("graviola", |b| {
         let key = graviola::signing::rsa::SigningKey::from_pkcs1_der(private_key).unwrap();
 
