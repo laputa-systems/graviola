@@ -47,6 +47,11 @@ path = "src/bin/graviola_server.rs"
 required-features = ["graviola"]
 
 [[bin]]
+name = "graviola-api-bench"
+path = "src/bin/api_bench.rs"
+required-features = ["graviola"]
+
+[[bin]]
 name = "vg-qual-bench"
 path = "src/bin/bench.rs"
 required-features = ["vg", "graviola"]
@@ -54,6 +59,11 @@ required-features = ["vg", "graviola"]
 [[test]]
 name = "tls_matrix"
 path = "tests/tls_matrix.rs"
+required-features = ["vg", "graviola"]
+
+[[test]]
+name = "p384_chacha"
+path = "tests/p384_chacha.rs"
 required-features = ["vg", "graviola"]
 
 [[test]]
