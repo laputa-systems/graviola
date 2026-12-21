@@ -228,11 +228,16 @@ impl PrivateKey {
 /// Whether `x`, big-endian, is the x coordinate of a curve point: the check
 /// of a shared secret that is only an x coordinate, where Graviola's own
 /// path checks the whole point is on the curve.
+///
+/// `x` is secret and is checked in constant time.  Only the outcome is
+/// public: it is true unless the computation was faulted.
 #[cfg(feature = "verified-garbage")]
 fn is_x_coordinate(x: &[u8; FieldElement::BYTES]) -> bool {
     let x = FieldElement(util::big_endian_slice_to_u64x6(x).unwrap());
     let x_mont = x.as_mont();
-    x_mont.demont().public_eq(&x) && x_mont.curve_rhs().is_square()
+    let below_p = low::bignum_eq(&x_mont.demont().0, &x.0);
+    let on_curve = x_mont.curve_rhs().is_square();
+    low::ct::into_public(below_p & on_curve)
 }
 
 impl fmt::Debug for PrivateKey {
@@ -395,7 +400,7 @@ impl AffineMontPoint {
         let rhs = self.x().curve_rhs();
         let lhs = self.y().mont_sqr();
 
-        lhs.public_eq(&rhs)
+        low::ct::into_public(low::bignum_eq(&lhs.0, &rhs.0))
     }
 
     fn as_bytes_uncompressed(&self) -> [u8; PublicKey::BYTES] {
@@ -687,11 +692,11 @@ impl FieldElement {
         rhs.add(&CURVE_B_MONT)
     }
 
-    /// Whether `self` is a square mod p.  p is 3 mod 4, so then
-    /// `self ^ ((p + 1) / 4)` is a square root of it.
+    /// Whether `self` is a square mod p, in constant time.  p is 3 mod 4,
+    /// so then `self ^ ((p + 1) / 4)` is a square root of it.
     #[cfg(feature = "verified-garbage")]
     fn is_square(&self) -> bool {
-        self.pow_p_plus_1_over_4().mont_sqr().public_eq(self)
+        low::bignum_eq(&self.pow_p_plus_1_over_4().mont_sqr().0, &self.0)
     }
 
     /// `self ^ ((p + 1) / 4)`, where
@@ -1345,8 +1350,8 @@ mod tests {
                 .collect();
             for (key, peer) in keys().zip(peers.iter().rev()) {
                 assert_eq!(
-                    key.diffie_hellman_vg(peer).unwrap().0,
-                    key.diffie_hellman_graviola(peer).unwrap().0
+                    low::ct::into_public(key.diffie_hellman_vg(peer).unwrap().0),
+                    low::ct::into_public(key.diffie_hellman_graviola(peer).unwrap().0)
                 );
             }
         }

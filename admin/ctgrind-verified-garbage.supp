@@ -1,0 +1,28 @@
+# Memcheck suppressions for admin/ctgrind with the verified-garbage feature.
+#
+# verified-garbage's safe wrappers branch on the 0/1 result of its verified
+# assembly ((ok == 1).then_some(out)), and that result is computed from the
+# secret scalar, so memcheck reports it. Graviola cannot declassify it with
+# low::ct::into_public, as the branch is inside verified-garbage. Each result
+# is public for every call Graviola makes, so suppressing exactly these two
+# branches is the same declassification. The frames are matched on Rust v0
+# mangled names, which this valgrind does not demangle:
+#
+# - public_key: ok says d is in [1, n - 1]. Graviola only builds a P-384
+#   private key from a scalar it has already checked is in that range.
+# - exchange: ok says d is in range, the peer point is valid and d times it
+#   is not the point at infinity. The peer point is public and was already
+#   validated by PublicKey::from_x962_uncompressed, and on a prime-order
+#   curve d times a valid point is never infinity for d in range.
+{
+   verified-garbage-p384-public-key-ok
+   Memcheck:Cond
+   fun:*then_some*
+   fun:*16verified_garbage2ec4p38410public_key
+}
+{
+   verified-garbage-p384-exchange-ok
+   Memcheck:Cond
+   fun:*then_some*
+   fun:*16verified_garbage2ec4ecdh4p384*6sealed8Exchange8exchange
+}

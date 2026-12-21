@@ -1,8 +1,9 @@
 #!/bin/sh
 set -e
 
+supp="$(cd "$(dirname "$0")" && pwd)/ctgrind-verified-garbage.supp"
 export VALGRIND_BUG_494162=1
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="valgrind --track-origins=yes --error-exitcode=99"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="valgrind --track-origins=yes --error-exitcode=99"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="valgrind --track-origins=yes --error-exitcode=99 --suppressions=$supp"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="valgrind --track-origins=yes --error-exitcode=99 --suppressions=$supp"
 
 cargo test --lib --test wycheproof --features __ctgrind "$@"
