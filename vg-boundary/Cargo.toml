@@ -1,0 +1,30 @@
+[package]
+name = "vg-boundary"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+# A workspace of its own: excluded from Graviola's, and patching
+# verified-garbage-asm-x86_64 with the checking shim.
+[workspace]
+
+[dependencies]
+verified-garbage-asm-x86_64 = "=0.1.1"
+verified-garbage-cpu = "=0.1.1"
+libc = "0.2"
+
+[dev-dependencies]
+verified-garbage = "=0.1.1"
+graviola = { path = "../graviola" }
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[patch.crates-io]
+verified-garbage-asm-x86_64 = { path = "shim" }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package.vg-asm-real]
+opt-level = 0
+codegen-units = 16
