@@ -1,0 +1,12 @@
+# Pins for vg/provenance.sh: the verified-garbage source whose Lean proofs and
+# emitter produce the assembly crates Graviola's Cargo.lock names, and the Lean
+# toolchain that checks them. Change a pin only together with the verified-garbage
+# version in graviola/Cargo.toml and a green run of the gate.
+vg_repo=https://github.com/pyca/verified-garbage
+vg_tag=v/0.1.1
+vg_commit=5e994175760f86828b6b6b503ad7bd97ba4969dc
+lean_version=4.36.0
+lean_url=https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst
+lean_sha256=2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb
+# The asm crates of that source, as named in Cargo.lock.
+crates=verified-garbage-asm-aarch64 verified-garbage-asm-arm verified-garbage-asm-powerpc64le verified-garbage-asm-riscv64 verified-garbage-asm-x86 verified-garbage-asm-x86_64
