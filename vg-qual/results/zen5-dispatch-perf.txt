@@ -1,0 +1,135 @@
+perf record -F 10000 per benchmark (VG_QUAL_BENCH_ONLY=<bench>, 1 round, scale 8, taskset -c 13), top VG and Graviola symbols
+
+## sha256/64KiB
+    49.41%  [.] verified_garbage_asm_x86_64::sha256::vg_sha256_compress_shani::vg_sha256_compress_shani                                         -      -            
+    49.35%  [.] graviola::low::x86_64::sha256::sha256                                                                                           -      -            
+     0.22%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                   -      -            
+     0.15%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                           -      -            
+     0.14%  [.] <graviola::mid::p384::JacobianMontPoint>::public_multiply_w5                                                                    -      -            
+     0.11%  [.] <graviola::low::posint::PosInt<64>>::mont_mul                                                                                   -      -            
+## sha384/64KiB
+    57.05%  [.] graviola::low::x86_64::sha512::sha512_compress_4_blocks                                                              -      -            
+    39.39%  [.] verified_garbage_asm_x86_64::sha512::vg_sha512_compress_avx2::vg_sha512_compress_avx2                                -      -            
+     0.12%  [.] graviola::low::x86_64::sha512::sha512_compress_block                                                                 -      -            
+     0.12%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     0.10%  [.] <graviola::mid::sha2::Sha512Context>::update                                                                         -      -            
+     0.08%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -            
+## hmac-sha256/8KiB
+    48.16%  [.] verified_garbage_asm_x86_64::sha256::vg_sha256_compress_shani::vg_sha256_compress_shani                              -      -            
+    47.73%  [.] graviola::low::x86_64::sha256::sha256                                                                                -      -            
+     0.43%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     0.37%  [.] <graviola::mid::sha2::Sha256Context>::finish                                                                         -      -            
+     0.37%  [.] <graviola::low::generic::blockwise::Blockwise<64>>::md_pad_with_length                                               -      -            
+     0.23%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -            
+## hmac-sha384/8KiB
+    54.25%  [.] graviola::low::x86_64::sha512::sha512_compress_4_blocks                                                              -      -            
+    38.25%  [.] verified_garbage_asm_x86_64::sha512::vg_sha512_compress_avx2::vg_sha512_compress_avx2                                -      -            
+     3.25%  [.] graviola::low::x86_64::sha512::sha512_compress_block                                                                 -      -            
+     0.20%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     0.13%  [.] <graviola::mid::sha2::Sha512Context>::update                                                                         -      -            
+     0.11%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -            
+## aes128-gcm-seal
+    49.56%  [.] graviola::low::x86_64::aes_gcm::_cipher_avx512::<true>                                                                                      -      -      
+    31.32%  [.] verified_garbage_asm_x86_64::aes::vg_aes_gcm_seal_blocks_prepared_vaes_vpclmul_avx512::vg_aes_gcm_seal_blocks_prepared_vaes_vpclmul_avx512  -      -      
+     4.08%  [.] verified_garbage_asm_x86_64::gcm::vg_aes_gcm_seal_contiguous_prepared_vaes_vpclmul_avx512                                                   -      -      
+     1.54%  [.] <graviola::mid::aes_gcm::AesGcm>::encrypt                                                                                                   -      -      
+     1.51%  [.] graviola::low::x86_64::aes::aes128_block                                                                                                    -      -      
+     1.49%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                               -      -      
+## aes256-gcm-seal
+    53.24%  [.] graviola::low::x86_64::aes_gcm::_cipher_avx512::<true>                                                                                      -      -      
+    30.12%  [.] verified_garbage_asm_x86_64::aes::vg_aes_gcm_seal_blocks_prepared_vaes_vpclmul_avx512::vg_aes_gcm_seal_blocks_prepared_vaes_vpclmul_avx512  -      -      
+     4.68%  [.] verified_garbage_asm_x86_64::gcm::vg_aes_gcm_seal_contiguous_prepared_vaes_vpclmul_avx512                                                   -      -      
+     1.89%  [.] graviola::low::x86_64::aes::aes256_block                                                                                                    -      -      
+     1.46%  [.] <graviola::mid::aes_gcm::AesGcm>::encrypt                                                                                                   -      -      
+     1.18%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                               -      -      
+## chacha20poly1305
+    37.93%  [.] graviola::low::x86_64::chacha20::core_8x                                                                             -      -            
+    34.28%  [.] <graviola::low::generic::poly1305::Poly1305>::add_bytes                                                              -      -            
+    14.72%  [.] verified_garbage_asm_x86_64::chacha20::vg_chacha20_xor_avx512::vg_chacha20_xor_avx512                                -      -            
+     8.30%  [.] verified_garbage_asm_x86_64::poly1305::vg_poly1305_blocks_ifma::vg_poly1305_blocks_ifma                              -      -            
+     1.37%  [.] graviola::low::x86_64::chacha20::core_2x                                                                             -      -            
+     0.69%  [.] <graviola::mid::chacha20poly1305::ChaCha20Poly1305>::cipher                                                          -      -            
+## x25519-ecdh
+    55.43%  [.] <graviola::mid::x25519::StaticPrivateKey>::diffie_hellman                                                            -      -            
+    38.01%  [.] verified_garbage_asm_x86_64::x25519::vg_x25519_ifma::vg_x25519_ifma                                                  -      -            
+     2.56%  [.] verified_garbage_asm_x86_64::ed25519::vg_gf25519_r64_invert::vg_gf25519_r64_invert                                   -      -            
+     1.08%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     0.43%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -            
+     0.37%  [.] <graviola::mid::p384::JacobianMontPoint>::public_multiply_w5                                                         -      -            
+## p256-ecdh
+    55.20%  [.] <graviola::mid::p256::PrivateKey>::diffie_hellman                                                                                                         
+    38.45%  [.] verified_garbage_asm_x86_64::ecdh_p256::vg_ecdh_p256_ifma                                                                                                 
+     1.41%  [.] verified_garbage_asm_x86_64::ecdh_p256::vg_p256_ecdh_table_adx::vg_p256_ecdh_table_adx                                                                    
+     1.18%  [.] verified_garbage_asm_x86_64::ec_p192::vg_inv4::vg_inv4                                                                                                    
+     0.84%  [.] graviola::low::x86_64::bignum_point_select_p256::_select_jac_p256                                                                                         
+     0.64%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                                             
+## p384-ecdh
+    63.08%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -            
+    12.20%  [.] verified_garbage_asm_x86_64::ecdh_p384::vg_p384_sqr4_ifma::vg_p384_sqr4_ifma                                         -      -            
+     5.37%  [.] verified_garbage_asm_x86_64::ec_p384::vg_p384_mul4_ifma::vg_p384_mul4_ifma                                           -      -            
+     3.98%  [.] verified_garbage_asm_x86_64::ec_p384::vg_inv6::vg_inv6                                                               -      -            
+     3.18%  [.] verified_garbage_asm_x86_64::ecdh_p384::vg_p384_double_ifma::vg_p384_double_ifma                                     -      -            
+     2.30%  [.] <graviola::mid::p384::PrivateKey>::diffie_hellman                                                                    -      -            
+## p256-ecdsa-verify
+    60.10%  [.] <graviola::mid::p256::PublicKey as graviola::high::curve::PublicKey<graviola::high::curve::P256>>::raw_ecdsa_verify             -      -            
+    27.81%  [.] verified_garbage_asm_x86_64::ecdsa_p256::vg_ecdsa_p256_verify_ifma                                                              -      -            
+     6.62%  [.] verified_garbage_asm_x86_64::ecdsa_p256::vg_p256_ifma_add::vg_p256_ifma_add                                                     -      -            
+     1.39%  [.] verified_garbage_asm_x86_64::ec_p192::vg_inv4::vg_inv4                                                                          -      -            
+     0.83%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                   -      -            
+     0.49%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                           -      -            
+## p256-ecdsa-sign
+    30.60%  [.] <graviola::mid::p256::PrivateKey>::public_point                                                                            -      -            
+    19.30%  [.] verified_garbage_asm_x86_64::ec_p256::vg_p256_mul_base_adx::vg_p256_mul_base_adx                                           -      -            
+     9.99%  [.] verified_garbage_asm_x86_64::ec_p192::vg_inv4::vg_inv4                                                                     -      -            
+     6.54%  [.] <graviola::mid::p256::StaticPrivateKey as graviola::high::curve::PrivateKey<graviola::high::curve::P256>>::raw_ecdsa_sign  -      -            
+     4.50%  [.] graviola::low::x86_64::bignum_point_select_p256::_select_aff_p256                                                          -      -            
+     3.58%  [.] graviola::low::x86_64::sha256::sha256                                                                                      -      -            
+## p384-ecdsa-verify
+    74.45%  [.] <graviola::mid::p384::JacobianMontPoint>::public_multiply_w5                                                         -      -            
+     7.41%  [.] verified_garbage_asm_x86_64::ecdh_p384::vg_p384_sqr4_ifma::vg_p384_sqr4_ifma                                         -      -            
+     4.56%  [.] verified_garbage_asm_x86_64::ec_p384::vg_p384_mul4_ifma::vg_p384_mul4_ifma                                           -      -            
+     2.79%  [.] <graviola::mid::p384::PublicKey as graviola::high::curve::PublicKey<graviola::high::curve::P384>>::raw_ecdsa_verify  -      -            
+     2.60%  [.] verified_garbage_asm_x86_64::ecdh_p384::vg_p384_double_ifma::vg_p384_double_ifma                                     -      -            
+     1.11%  [.] verified_garbage_asm_x86_64::ecdsa_p384::vg_ecdsa_p384_verify_ifma                                                   -      -            
+## p384-ecdsa-sign
+    72.98%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                           -      -            
+     4.63%  [.] graviola::low::x86_64::sha512::sha512_compress_block                                                                            -      -            
+     2.72%  [.] verified_garbage_asm_x86_64::ec_p384::vg_inv6::vg_inv6                                                                          -      -            
+     2.37%  [.] <graviola::mid::p384::StaticPrivateKey as graviola::high::curve::PrivateKey<graviola::high::curve::P384>>::public_key_x_scalar  -      -            
+     2.24%  [.] verified_garbage_asm_x86_64::sha512::vg_sha512_compress_avx2::vg_sha512_compress_avx2                                           -      -            
+     2.11%  [.] verified_garbage_asm_x86_64::ec_p384::vg_p384_mul8_ifma::vg_p384_mul8_ifma                                                      -      -            
+## ed25519-verify
+    55.12%  [.] <graviola::mid::ed25519::VerifyingKey>::verify                                                                       -      -            
+    29.59%  [.] verified_garbage_asm_x86_64::ed25519::vg_ed25519_verify_equation_ifma::vg_ed25519_verify_equation_ifma               -      -            
+     6.89%  [.] verified_garbage_asm_x86_64::ed25519::vg_ed25519_decode_powers_adx::vg_ed25519_decode_powers_adx                     -      -            
+     1.29%  [.] graviola::low::x86_64::sha512::sha512_compress_block                                                                 -      -            
+     1.09%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     0.96%  [.] verified_garbage_asm_x86_64::ed25519::vg_ed25519_r64_add_cached_ext_adx::vg_ed25519_r64_add_cached_ext_adx           -      -            
+## ed25519-sign
+    49.29%  [.] <graviola::mid::ed25519::SigningKey>::sign                                                                           -      -            
+    20.87%  [.] verified_garbage_asm_x86_64::ed25519::vg_ed25519_scalar_base_ifma::vg_ed25519_scalar_base_ifma                       -      -            
+     8.41%  [.] verified_garbage_asm_x86_64::ed25519::vg_gf25519_r64_invert::vg_gf25519_r64_invert                                   -      -            
+     4.77%  [.] graviola::low::x86_64::sha512::sha512_compress_block                                                                 -      -            
+     2.12%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+     1.56%  [.] verified_garbage_asm_x86_64::sha512::vg_sha512_compress_avx2::vg_sha512_compress_avx2                                -      -            
+## rsa2048-pkcs1-sha256-verify
+    39.74%  [.] <graviola::low::posint::PosInt<128>>::mont_sqr                                                                                                            
+    26.59%  [.] verified_garbage_asm_x86_64::dsa::vg_ifma_mont_mul_2048::vg_ifma_mont_mul_2048                                                                            
+     8.73%  [.] <graviola::mid::rsa_pub::RsaPublicKey>::public_op                                                                                                         
+     3.86%  [.] <graviola::low::posint::PosInt<128>>::mont_mul                                                                                                            
+     1.52%  [.] verified_garbage_asm_x86_64::rsa::vg_rsa_public_precomputed_checked_ifma::vg_rsa_public_precomputed_checked_ifma                                          
+     1.42%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                                                             
+## rsa2048-pss-sha256-verify
+    36.75%  [.] <graviola::low::posint::PosInt<128>>::mont_sqr                                                                       -      -            
+    26.90%  [.] verified_garbage_asm_x86_64::dsa::vg_ifma_mont_mul_2048::vg_ifma_mont_mul_2048                                       -      -            
+    10.54%  [.] <graviola::mid::rsa_pub::RsaPublicKey>::public_op                                                                    -      -            
+     4.67%  [.] <graviola::low::posint::PosInt<128>>::mont_mul                                                                       -      -            
+     1.60%  [.] verified_garbage_asm_x86_64::sha256::vg_sha256_compress_shani::vg_sha256_compress_shani                              -      -            
+     1.35%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+## rsa2048-pkcs1-sha256-sign
+    46.05%  [.] <graviola::low::posint::PosInt<64>>::mont_exp                                                                        -      -            
+    26.30%  [.] verified_garbage_asm_x86_64::rsa::vg_rsa_amm_ifma::vg_rsa_amm_ifma                                                   -      -            
+    13.77%  [.] <graviola::low::posint::PosInt<64>>::mont_mul                                                                        -      -            
+     1.53%  [.] verified_garbage_asm_x86_64::rsa::vg_rsa_private_crt_precomputed_ifma::vg_rsa_private_crt_precomputed_ifma           -      -            
+     1.40%  [.] <graviola::low::posint::PosInt<128>>::mont_sqr                                                                       -      -            
+     0.61%  [.] <graviola::mid::p384::JacobianMontPoint>::multiply_w5                                                                -      -

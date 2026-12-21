@@ -1,0 +1,66 @@
+macOS host load during the arm64 runs (date +%s, uptime load averages 1/5/15, top CPU usage), 6 s interval
+
+-- during m1-linux-run1
+1797812964 30.90 21.45 19.53 CPU usage: 53.40% user, 26.30% sys, 20.29% idle 
+1797812973 29.71 21.36 19.51 CPU usage: 56.25% user, 27.27% sys, 16.47% idle 
+1797812982 33.67 22.46 19.92 CPU usage: 55.3% user, 25.79% sys, 19.17% idle 
+1797812990 38.95 23.92 20.47 CPU usage: 43.94% user, 27.92% sys, 28.12% idle 
+1797812997 36.31 23.62 20.38 CPU usage: 59.69% user, 28.9% sys, 12.21% idle 
+1797813004 32.55 23.23 20.28 CPU usage: 51.93% user, 32.0% sys, 16.6% idle 
+1797813012 32.75 23.43 20.37 CPU usage: 63.38% user, 26.91% sys, 9.69% idle 
+1797813019 31.54 23.48 20.42 CPU usage: 54.80% user, 25.11% sys, 20.8% idle 
+1797813026 30.14 23.32 20.39 CPU usage: 50.71% user, 32.5% sys, 17.22% idle 
+1797813033 28.37 23.07 20.31 CPU usage: 60.21% user, 28.11% sys, 11.67% idle 
+1797813040 25.72 22.69 20.21 CPU usage: 55.34% user, 27.13% sys, 17.52% idle 
+1797813048 24.63 22.51 20.16 CPU usage: 55.55% user, 30.26% sys, 14.17% idle 
+1797813054 30.79 23.96 20.71 CPU usage: 52.55% user, 32.71% sys, 14.72% idle 
+1797813061 28.96 23.69 20.63 CPU usage: 55.94% user, 29.51% sys, 14.54% idle 
+1797813068 36.54 25.47 21.30 CPU usage: 55.12% user, 27.97% sys, 16.89% idle 
+1797813076 42.18 26.82 21.80 CPU usage: 51.59% user, 30.85% sys, 17.54% idle 
+1797813084 37.83 26.40 21.71 CPU usage: 56.24% user, 26.5% sys, 17.69% idle 
+1797813091 38.57 26.74 21.85 CPU usage: 55.6% user, 26.90% sys, 18.3% idle 
+1797813098 40.57 27.52 22.18 CPU usage: 58.66% user, 26.52% sys, 14.80% idle 
+1797813106 38.45 27.29 22.13 CPU usage: 54.39% user, 27.77% sys, 17.83% idle 
+1797813113 35.77 26.92 22.03 CPU usage: 51.87% user, 31.62% sys, 16.49% idle 
+1797813120 36.17 27.33 22.24 CPU usage: 57.76% user, 26.16% sys, 16.6% idle 
+1797813127 37.28 27.70 22.40 CPU usage: 54.9% user, 24.24% sys, 21.65% idle 
+1797813135 34.44 27.42 22.36 CPU usage: 56.6% user, 27.77% sys, 16.15% idle 
+1797813142 32.56 27.14 22.29 CPU usage: 56.89% user, 26.86% sys, 16.24% idle 
+1797813150 32.71 27.34 22.42 CPU usage: 51.95% user, 28.8% sys, 19.95% idle 
+1797813157 31.13 27.10 22.36 CPU usage: 53.27% user, 28.92% sys, 17.79% idle 
+1797813165 32.56 27.57 22.58 CPU usage: 38.71% user, 38.60% sys, 22.68% idle 
+1797813172 34.36 28.02 22.77 CPU usage: 49.22% user, 34.55% sys, 16.22% idle 
+1797813179 41.96 29.78 23.46 CPU usage: 12.28% user, 30.57% sys, 57.14% idle
+[exit 0]
+-- during m1-linux-run2
+1797813183 41.96 29.78 23.46 CPU usage: 57.6% user, 39.94% sys, 2.98% idle 
+1797813190 37.61 29.25 23.34 CPU usage: 50.53% user, 33.74% sys, 15.72% idle 
+1797813197 52.94 32.56 24.54 CPU usage: 46.38% user, 31.50% sys, 22.10% idle 
+1797813204 47.81 32.12 24.48 CPU usage: 46.32% user, 32.47% sys, 21.20% idle 
+1797813212 48.15 32.45 24.64 CPU usage: 51.23% user, 26.88% sys, 21.87% idle 
+1797813220 44.28 32.14 24.62 CPU usage: 55.48% user, 21.73% sys, 22.78% idle 
+1797813229 53.17 34.53 25.56 CPU usage: 57.16% user, 23.41% sys, 19.41% idle 
+1797813237 51.48 34.49 25.60 CPU usage: 61.90% user, 23.20% sys, 14.88% idle 
+1797813246 47.51 34.21 25.60 CPU usage: 53.42% user, 23.99% sys, 22.58% idle 
+1797813253 44.58 33.82 25.52 CPU usage: 42.63% user, 27.14% sys, 30.21% idle 
+1797813260 66.59 38.98 27.45 CPU usage: 41.12% user, 29.76% sys, 29.11% idle 
+1797813267 62.14 38.51 27.35 CPU usage: 60.61% user, 19.27% sys, 20.10% idle 
+1797813274 54.41 37.64 27.17 CPU usage: 58.13% user, 25.28% sys, 16.57% idle 
+1797813282 51.42 37.29 27.11 CPU usage: 55.39% user, 23.20% sys, 21.40% idle 
+1797813289 55.38 38.59 27.69 CPU usage: 52.22% user, 27.5% sys, 20.71% idle 
+1797813297 53.19 38.41 27.69 CPU usage: 65.76% user, 32.0% sys, 2.22% idle 
+1797813304 47.17 37.61 27.53 CPU usage: 66.81% user, 24.83% sys, 8.35% idle 
+1797813311 43.87 37.08 27.40 CPU usage: 49.16% user, 24.16% sys, 26.66% idle 
+1797813318 43.48 37.12 27.47 CPU usage: 77.63% user, 22.11% sys, 0.24% idle 
+1797813325 40.47 36.67 27.42 CPU usage: 67.10% user, 32.89% sys, 0.0% idle 
+1797813335 40.91 36.87 27.60 CPU usage: 65.43% user, 34.56% sys, 0.0% idle 
+1797813343 39.63 36.67 27.58 CPU usage: 69.48% user, 30.51% sys, 0.0% idle 
+1797813353 37.95 36.41 27.60 CPU usage: 59.87% user, 24.90% sys, 15.21% idle 
+1797813360 35.36 35.92 27.53 CPU usage: 74.71% user, 21.86% sys, 3.41% idle 
+1797813367 33.49 35.52 27.44 CPU usage: 73.94% user, 21.21% sys, 4.83% idle 
+1797813374 30.08 34.73 27.25 CPU usage: 80.64% user, 19.19% sys, 0.16% idle 
+1797813381 29.68 34.57 27.24 CPU usage: 51.10% user, 17.83% sys, 31.6% idle 
+1797813388 30.34 34.62 27.30 CPU usage: 72.76% user, 21.56% sys, 5.66% idle 
+1797813394 27.50 33.88 27.12 CPU usage: 45.43% user, 32.23% sys, 22.33% idle 
+1797813401 25.61 33.38 26.98 CPU usage: 50.98% user, 30.78% sys, 18.22% idle
+[exit 0]

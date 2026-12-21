@@ -306,12 +306,14 @@ dependencies = [
  "getrandom",
  "graviola",
  "hex",
+ "libc",
  "rustls",
  "rustls-pki-types",
  "rustls-verified-garbage",
  "serde",
  "serde_json",
  "verified-garbage",
+ "verified-garbage-cpu",
 ]
 
 [[package]]

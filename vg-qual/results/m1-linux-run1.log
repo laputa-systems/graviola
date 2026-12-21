@@ -1,0 +1,426 @@
+BENCH_CONFIG arch=aarch64 os=linux rounds=20 contended_load1=4 vg_cpu_features_env=None vg_cpu_env_feature=false loadavg_start=0.89/0.46/0.22
+BENCH_CPU model="0x000" features="fp asimd aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp flagm2 frint"
+BENCH_VG_FEATURES detected_bits=0x608c04 detected=aes,sha2,sha3,neon,dit,sb compiled=
+BENCH_PIN monitor_cpus=[0, 1, 2, 3, 4, 5, 6, 7, 8] freq_cpu=None governor=None
+BENCH_ROUND round=0 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28453.829 grav_cpu_ns=31745.537 vg_wall_ns=28459.871 grav_wall_ns=31752.671
+BENCH_ROUND round=0 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41497.057 grav_cpu_ns=140691.051 vg_wall_ns=41512.703 grav_wall_ns=140717.318
+BENCH_ROUND round=0 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=4018.415 grav_cpu_ns=4381.497 vg_wall_ns=4019.008 grav_wall_ns=4381.608
+BENCH_ROUND round=0 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5754.120 grav_cpu_ns=19025.743 vg_wall_ns=5762.304 grav_wall_ns=19029.914
+BENCH_ROUND round=0 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1082.868 grav_cpu_ns=3782.441 vg_wall_ns=1082.881 grav_wall_ns=3783.310
+BENCH_ROUND round=0 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1332.704 grav_cpu_ns=7306.332 vg_wall_ns=1332.823 grav_wall_ns=7307.416
+BENCH_ROUND round=0 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4672.912 grav_cpu_ns=11154.155 vg_wall_ns=4673.738 grav_wall_ns=11157.222
+BENCH_ROUND round=0 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21436.333 grav_cpu_ns=19988.535 vg_wall_ns=21435.417 grav_wall_ns=19991.035
+BENCH_ROUND round=0 order=vg,grav bench=p256-ecdh vg_cpu_ns=35783.091 grav_cpu_ns=52110.242 vg_wall_ns=35786.267 grav_wall_ns=52124.342
+BENCH_ROUND round=0 order=vg,grav bench=p384-ecdh vg_cpu_ns=87248.628 grav_cpu_ns=156572.483 vg_wall_ns=87255.799 grav_wall_ns=156595.417
+BENCH_ROUND round=0 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36665.944 grav_cpu_ns=50165.403 vg_wall_ns=36667.222 grav_wall_ns=50182.625
+BENCH_ROUND round=0 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=9944.278 grav_cpu_ns=37311.083 vg_wall_ns=9943.472 grav_wall_ns=37321.819
+BENCH_ROUND round=0 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=93677.577 grav_cpu_ns=271368.567 vg_wall_ns=93696.224 grav_wall_ns=271404.401
+BENCH_ROUND round=0 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=20474.714 grav_cpu_ns=171547.889 vg_wall_ns=20471.537 grav_wall_ns=171600.494
+BENCH_ROUND round=0 order=vg,grav bench=ed25519-verify vg_cpu_ns=31094.208 grav_cpu_ns=27374.156 vg_wall_ns=31097.698 grav_wall_ns=27380.052
+BENCH_ROUND round=0 order=vg,grav bench=ed25519-sign vg_cpu_ns=7050.688 grav_cpu_ns=7284.031 vg_wall_ns=7049.458 grav_wall_ns=7283.161
+BENCH_ROUND round=0 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11572.725 grav_cpu_ns=24952.775 vg_wall_ns=11574.108 grav_wall_ns=24954.675
+BENCH_ROUND round=0 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=13180.950 grav_cpu_ns=25289.675 vg_wall_ns=13180.092 grav_wall_ns=25292.833
+BENCH_ROUND round=0 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=502596.460 grav_cpu_ns=916808.120 vg_wall_ns=502908.125 grav_wall_ns=917052.500
+BENCH_ROUNDINFO round=0 secs=9.8 load1_start=0.89 load1_end=0.91 load1_max=0.91 load5=0.48 load15=0.23 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=1 order=grav,vg bench=sha256/64KiB vg_cpu_ns=29614.604 grav_cpu_ns=32618.529 vg_wall_ns=29624.188 grav_wall_ns=32625.892
+BENCH_ROUND round=1 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41297.192 grav_cpu_ns=139601.640 vg_wall_ns=41308.099 grav_wall_ns=139633.349
+BENCH_ROUND round=1 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3870.492 grav_cpu_ns=4295.686 vg_wall_ns=3870.963 grav_wall_ns=4296.427
+BENCH_ROUND round=1 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5697.005 grav_cpu_ns=18940.068 vg_wall_ns=5697.878 grav_wall_ns=18945.152
+BENCH_ROUND round=1 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1080.295 grav_cpu_ns=3787.179 vg_wall_ns=1080.459 grav_wall_ns=3787.503
+BENCH_ROUND round=1 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1288.303 grav_cpu_ns=7306.410 vg_wall_ns=1288.234 grav_wall_ns=7308.189
+BENCH_ROUND round=1 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4623.385 grav_cpu_ns=11043.774 vg_wall_ns=4624.151 grav_wall_ns=11046.675
+BENCH_ROUND round=1 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21218.514 grav_cpu_ns=19812.125 vg_wall_ns=21219.375 grav_wall_ns=19819.083
+BENCH_ROUND round=1 order=grav,vg bench=p256-ecdh vg_cpu_ns=35763.683 grav_cpu_ns=51936.142 vg_wall_ns=35771.425 grav_wall_ns=51943.175
+BENCH_ROUND round=1 order=grav,vg bench=p384-ecdh vg_cpu_ns=88377.899 grav_cpu_ns=156519.495 vg_wall_ns=88387.917 grav_wall_ns=156555.208
+BENCH_ROUND round=1 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=37474.125 grav_cpu_ns=50418.319 vg_wall_ns=37480.195 grav_wall_ns=50421.028
+BENCH_ROUND round=1 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9901.388 grav_cpu_ns=36962.555 vg_wall_ns=9906.319 grav_wall_ns=36964.917
+BENCH_ROUND round=1 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=93266.171 grav_cpu_ns=269834.634 vg_wall_ns=93273.438 grav_wall_ns=269895.911
+BENCH_ROUND round=1 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19182.786 grav_cpu_ns=172030.389 vg_wall_ns=19186.484 grav_wall_ns=172046.849
+BENCH_ROUND round=1 order=grav,vg bench=ed25519-verify vg_cpu_ns=30148.916 grav_cpu_ns=27724.052 vg_wall_ns=30160.938 grav_wall_ns=27725.406
+BENCH_ROUND round=1 order=grav,vg bench=ed25519-sign vg_cpu_ns=7180.891 grav_cpu_ns=7302.818 vg_wall_ns=7180.974 grav_wall_ns=7301.667
+BENCH_ROUND round=1 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11463.908 grav_cpu_ns=24661.575 vg_wall_ns=11469.117 grav_wall_ns=24659.850
+BENCH_ROUND round=1 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12371.592 grav_cpu_ns=25299.692 vg_wall_ns=12369.917 grav_wall_ns=25300.267
+BENCH_ROUND round=1 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=490393.540 grav_cpu_ns=921804.155 vg_wall_ns=490726.040 grav_wall_ns=921967.500
+BENCH_ROUNDINFO round=1 secs=9.8 load1_start=0.91 load1_end=0.92 load1_max=0.92 load5=0.50 load15=0.24 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.001,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.001,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=2 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28786.729 grav_cpu_ns=32075.375 vg_wall_ns=28794.662 grav_wall_ns=32081.308
+BENCH_ROUND round=2 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41522.479 grav_cpu_ns=140514.755 vg_wall_ns=41532.458 grav_wall_ns=140545.536
+BENCH_ROUND round=2 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3894.495 grav_cpu_ns=4356.630 vg_wall_ns=3894.961 grav_wall_ns=4357.510
+BENCH_ROUND round=2 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5636.929 grav_cpu_ns=18852.727 vg_wall_ns=5638.297 grav_wall_ns=18856.613
+BENCH_ROUND round=2 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1076.100 grav_cpu_ns=3779.049 vg_wall_ns=1076.049 grav_wall_ns=3779.882
+BENCH_ROUND round=2 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1310.733 grav_cpu_ns=7324.957 vg_wall_ns=1310.754 grav_wall_ns=7326.617
+BENCH_ROUND round=2 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4644.977 grav_cpu_ns=11093.524 vg_wall_ns=4645.833 grav_wall_ns=11096.485
+BENCH_ROUND round=2 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21221.910 grav_cpu_ns=20946.979 vg_wall_ns=21226.639 grav_wall_ns=20945.986
+BENCH_ROUND round=2 order=vg,grav bench=p256-ecdh vg_cpu_ns=35793.250 grav_cpu_ns=52520.775 vg_wall_ns=35803.892 grav_wall_ns=52529.025
+BENCH_ROUND round=2 order=vg,grav bench=p384-ecdh vg_cpu_ns=91228.507 grav_cpu_ns=157358.246 vg_wall_ns=91243.021 grav_wall_ns=157378.837
+BENCH_ROUND round=2 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=38206.750 grav_cpu_ns=52942.583 vg_wall_ns=38233.250 grav_wall_ns=52944.528
+BENCH_ROUND round=2 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10573.167 grav_cpu_ns=37718.014 vg_wall_ns=10580.736 grav_wall_ns=37720.014
+BENCH_ROUND round=2 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=94644.010 grav_cpu_ns=274918.671 vg_wall_ns=94662.292 grav_wall_ns=274968.307
+BENCH_ROUND round=2 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19352.265 grav_cpu_ns=172765.625 vg_wall_ns=19372.213 grav_wall_ns=172800.312
+BENCH_ROUND round=2 order=vg,grav bench=ed25519-verify vg_cpu_ns=32069.125 grav_cpu_ns=27168.709 vg_wall_ns=32067.771 grav_wall_ns=27172.146
+BENCH_ROUND round=2 order=vg,grav bench=ed25519-sign vg_cpu_ns=6808.193 grav_cpu_ns=7389.833 vg_wall_ns=6808.484 grav_wall_ns=7394.177
+BENCH_ROUND round=2 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11363.783 grav_cpu_ns=24770.142 vg_wall_ns=11362.958 grav_wall_ns=24774.058
+BENCH_ROUND round=2 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=13140.458 grav_cpu_ns=25265.692 vg_wall_ns=13139.175 grav_wall_ns=25268.067
+BENCH_ROUND round=2 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=507516.250 grav_cpu_ns=908708.325 vg_wall_ns=507915.625 grav_wall_ns=908950.835
+BENCH_ROUNDINFO round=2 secs=9.8 load1_start=0.92 load1_end=0.93 load1_max=0.93 load5=0.52 load15=0.25 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=3 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28615.938 grav_cpu_ns=31933.496 vg_wall_ns=28618.287 grav_wall_ns=31940.804
+BENCH_ROUND round=3 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41727.630 grav_cpu_ns=139857.437 vg_wall_ns=41736.276 grav_wall_ns=139908.761
+BENCH_ROUND round=3 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3884.095 grav_cpu_ns=4460.978 vg_wall_ns=3885.425 grav_wall_ns=4460.990
+BENCH_ROUND round=3 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5704.655 grav_cpu_ns=18964.072 vg_wall_ns=5705.705 grav_wall_ns=18967.303
+BENCH_ROUND round=3 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1068.593 grav_cpu_ns=3807.715 vg_wall_ns=1068.811 grav_wall_ns=3808.307
+BENCH_ROUND round=3 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1285.372 grav_cpu_ns=7314.330 vg_wall_ns=1285.425 grav_wall_ns=7316.075
+BENCH_ROUND round=3 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4729.787 grav_cpu_ns=11079.268 vg_wall_ns=4730.831 grav_wall_ns=11081.130
+BENCH_ROUND round=3 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21470.250 grav_cpu_ns=20167.854 vg_wall_ns=21469.180 grav_wall_ns=20178.320
+BENCH_ROUND round=3 order=grav,vg bench=p256-ecdh vg_cpu_ns=35933.233 grav_cpu_ns=51798.575 vg_wall_ns=35942.950 grav_wall_ns=51816.958
+BENCH_ROUND round=3 order=grav,vg bench=p384-ecdh vg_cpu_ns=90029.722 grav_cpu_ns=159608.315 vg_wall_ns=90043.733 grav_wall_ns=159651.650
+BENCH_ROUND round=3 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=37998.583 grav_cpu_ns=51159.083 vg_wall_ns=37996.903 grav_wall_ns=51165.500
+BENCH_ROUND round=3 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=10285.486 grav_cpu_ns=36818.347 vg_wall_ns=10282.931 grav_wall_ns=36827.347
+BENCH_ROUND round=3 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=97433.828 grav_cpu_ns=279065.051 vg_wall_ns=97435.755 grav_wall_ns=279106.328
+BENCH_ROUND round=3 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=20011.380 grav_cpu_ns=172810.781 vg_wall_ns=20012.500 grav_wall_ns=172820.286
+BENCH_ROUND round=3 order=grav,vg bench=ed25519-verify vg_cpu_ns=31219.771 grav_cpu_ns=28825.323 vg_wall_ns=31221.771 grav_wall_ns=28823.459
+BENCH_ROUND round=3 order=grav,vg bench=ed25519-sign vg_cpu_ns=6997.031 grav_cpu_ns=7494.141 vg_wall_ns=6997.979 grav_wall_ns=7493.115
+BENCH_ROUND round=3 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=12022.783 grav_cpu_ns=24757.292 vg_wall_ns=12021.517 grav_wall_ns=24760.542
+BENCH_ROUND round=3 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12590.633 grav_cpu_ns=25761.466 vg_wall_ns=12589.658 grav_wall_ns=25762.733
+BENCH_ROUND round=3 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=519006.675 grav_cpu_ns=921184.370 vg_wall_ns=519693.125 grav_wall_ns=921151.045
+BENCH_ROUNDINFO round=3 secs=9.8 load1_start=0.93 load1_end=0.95 load1_max=0.95 load5=0.53 load15=0.26 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=4 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28721.050 grav_cpu_ns=31817.000 vg_wall_ns=28722.621 grav_wall_ns=31820.908
+BENCH_ROUND round=4 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41779.291 grav_cpu_ns=141364.854 vg_wall_ns=41781.448 grav_wall_ns=141767.839
+BENCH_ROUND round=4 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3897.444 grav_cpu_ns=4321.920 vg_wall_ns=3897.499 grav_wall_ns=4322.322
+BENCH_ROUND round=4 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5832.368 grav_cpu_ns=18875.293 vg_wall_ns=5833.176 grav_wall_ns=18876.541
+BENCH_ROUND round=4 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1067.354 grav_cpu_ns=3771.634 vg_wall_ns=1067.298 grav_wall_ns=3772.114
+BENCH_ROUND round=4 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1307.244 grav_cpu_ns=7309.244 vg_wall_ns=1307.162 grav_wall_ns=7309.633
+BENCH_ROUND round=4 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4674.640 grav_cpu_ns=11048.239 vg_wall_ns=4674.875 grav_wall_ns=11049.028
+BENCH_ROUND round=4 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21194.875 grav_cpu_ns=19942.743 vg_wall_ns=21196.292 grav_wall_ns=19946.833
+BENCH_ROUND round=4 order=vg,grav bench=p256-ecdh vg_cpu_ns=34991.433 grav_cpu_ns=51767.583 vg_wall_ns=34993.742 grav_wall_ns=51773.333
+BENCH_ROUND round=4 order=vg,grav bench=p384-ecdh vg_cpu_ns=89530.798 grav_cpu_ns=156768.176 vg_wall_ns=89535.104 grav_wall_ns=156775.122
+BENCH_ROUND round=4 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=37728.083 grav_cpu_ns=50426.278 vg_wall_ns=37736.736 grav_wall_ns=50427.208
+BENCH_ROUND round=4 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=9932.833 grav_cpu_ns=36177.889 vg_wall_ns=9932.083 grav_wall_ns=36177.472
+BENCH_ROUND round=4 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=95305.807 grav_cpu_ns=270539.634 vg_wall_ns=95303.099 grav_wall_ns=270555.807
+BENCH_ROUND round=4 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19676.979 grav_cpu_ns=168753.489 vg_wall_ns=19673.333 grav_wall_ns=168771.458
+BENCH_ROUND round=4 order=vg,grav bench=ed25519-verify vg_cpu_ns=30527.177 grav_cpu_ns=27655.750 vg_wall_ns=30529.031 grav_wall_ns=27656.698
+BENCH_ROUND round=4 order=vg,grav bench=ed25519-sign vg_cpu_ns=7211.391 grav_cpu_ns=7206.521 vg_wall_ns=7209.787 grav_wall_ns=7205.724
+BENCH_ROUND round=4 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11965.200 grav_cpu_ns=24172.283 vg_wall_ns=11969.350 grav_wall_ns=24170.933
+BENCH_ROUND round=4 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12391.525 grav_cpu_ns=25247.933 vg_wall_ns=12391.992 grav_wall_ns=25253.500
+BENCH_ROUND round=4 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=506049.160 grav_cpu_ns=911289.370 vg_wall_ns=506441.670 grav_wall_ns=911333.960
+BENCH_ROUNDINFO round=4 secs=9.8 load1_start=0.95 load1_end=0.95 load1_max=0.95 load5=0.55 load15=0.27 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.001,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=5 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28907.833 grav_cpu_ns=31851.133 vg_wall_ns=28907.921 grav_wall_ns=31852.221
+BENCH_ROUND round=5 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41841.536 grav_cpu_ns=140473.271 vg_wall_ns=41844.693 grav_wall_ns=140490.641
+BENCH_ROUND round=5 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3963.455 grav_cpu_ns=4477.009 vg_wall_ns=3963.801 grav_wall_ns=4476.994
+BENCH_ROUND round=5 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5690.797 grav_cpu_ns=18832.184 vg_wall_ns=5691.483 grav_wall_ns=18834.174
+BENCH_ROUND round=5 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1078.590 grav_cpu_ns=3822.449 vg_wall_ns=1078.540 grav_wall_ns=3822.674
+BENCH_ROUND round=5 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1276.046 grav_cpu_ns=7301.895 vg_wall_ns=1276.153 grav_wall_ns=7302.521
+BENCH_ROUND round=5 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4637.218 grav_cpu_ns=11060.254 vg_wall_ns=4637.510 grav_wall_ns=11061.199
+BENCH_ROUND round=5 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21022.118 grav_cpu_ns=19949.597 vg_wall_ns=21026.396 grav_wall_ns=19948.542
+BENCH_ROUND round=5 order=grav,vg bench=p256-ecdh vg_cpu_ns=35075.050 grav_cpu_ns=51983.233 vg_wall_ns=35075.675 grav_wall_ns=51991.292
+BENCH_ROUND round=5 order=grav,vg bench=p384-ecdh vg_cpu_ns=90213.819 grav_cpu_ns=155414.722 vg_wall_ns=90219.236 grav_wall_ns=155439.878
+BENCH_ROUND round=5 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36732.236 grav_cpu_ns=50936.097 vg_wall_ns=36734.639 grav_wall_ns=50932.486
+BENCH_ROUND round=5 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=10002.972 grav_cpu_ns=37163.014 vg_wall_ns=10000.972 grav_wall_ns=37168.042
+BENCH_ROUND round=5 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=95893.254 grav_cpu_ns=270668.203 vg_wall_ns=95890.912 grav_wall_ns=270688.256
+BENCH_ROUND round=5 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19890.521 grav_cpu_ns=169518.333 vg_wall_ns=19886.667 grav_wall_ns=169534.349
+BENCH_ROUND round=5 order=grav,vg bench=ed25519-verify vg_cpu_ns=30859.479 grav_cpu_ns=28527.562 vg_wall_ns=30864.365 grav_wall_ns=28528.062
+BENCH_ROUND round=5 order=grav,vg bench=ed25519-sign vg_cpu_ns=6909.484 grav_cpu_ns=7371.151 vg_wall_ns=6910.031 grav_wall_ns=7370.302
+BENCH_ROUND round=5 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11575.633 grav_cpu_ns=24396.717 vg_wall_ns=11574.758 grav_wall_ns=24401.625
+BENCH_ROUND round=5 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12767.133 grav_cpu_ns=24989.142 vg_wall_ns=12765.725 grav_wall_ns=24989.383
+BENCH_ROUND round=5 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=491336.870 grav_cpu_ns=906776.665 vg_wall_ns=491553.540 grav_wall_ns=906875.835
+BENCH_ROUNDINFO round=5 secs=9.8 load1_start=0.95 load1_end=0.96 load1_max=0.96 load5=0.56 load15=0.28 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=6 order=vg,grav bench=sha256/64KiB vg_cpu_ns=29076.325 grav_cpu_ns=31929.512 vg_wall_ns=29079.062 grav_wall_ns=31930.625
+BENCH_ROUND round=6 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41646.276 grav_cpu_ns=141151.156 vg_wall_ns=41646.391 grav_wall_ns=141168.130
+BENCH_ROUND round=6 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3867.989 grav_cpu_ns=4441.609 vg_wall_ns=3867.985 grav_wall_ns=4441.935
+BENCH_ROUND round=6 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5788.392 grav_cpu_ns=18933.183 vg_wall_ns=5788.522 grav_wall_ns=18934.132
+BENCH_ROUND round=6 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1072.431 grav_cpu_ns=3834.519 vg_wall_ns=1072.728 grav_wall_ns=3835.531
+BENCH_ROUND round=6 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1316.475 grav_cpu_ns=7392.131 vg_wall_ns=1316.553 grav_wall_ns=7392.639
+BENCH_ROUND round=6 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4621.091 grav_cpu_ns=11177.773 vg_wall_ns=4621.289 grav_wall_ns=11178.614
+BENCH_ROUND round=6 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21339.597 grav_cpu_ns=20616.139 vg_wall_ns=21338.257 grav_wall_ns=20618.993
+BENCH_ROUND round=6 order=vg,grav bench=p256-ecdh vg_cpu_ns=36019.158 grav_cpu_ns=52827.525 vg_wall_ns=36019.292 grav_wall_ns=52835.450
+BENCH_ROUND round=6 order=vg,grav bench=p384-ecdh vg_cpu_ns=88321.840 grav_cpu_ns=153856.353 vg_wall_ns=88323.107 grav_wall_ns=153876.181
+BENCH_ROUND round=6 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36989.569 grav_cpu_ns=50192.055 vg_wall_ns=36987.278 grav_wall_ns=50190.500
+BENCH_ROUND round=6 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10203.639 grav_cpu_ns=36391.277 vg_wall_ns=10204.792 grav_wall_ns=36397.722
+BENCH_ROUND round=6 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=93870.651 grav_cpu_ns=269715.468 vg_wall_ns=93872.057 grav_wall_ns=269724.245
+BENCH_ROUND round=6 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=20064.661 grav_cpu_ns=170715.390 vg_wall_ns=20064.036 grav_wall_ns=170726.224
+BENCH_ROUND round=6 order=vg,grav bench=ed25519-verify vg_cpu_ns=31258.052 grav_cpu_ns=27094.406 vg_wall_ns=31259.667 grav_wall_ns=27093.011
+BENCH_ROUND round=6 order=vg,grav bench=ed25519-sign vg_cpu_ns=6771.636 grav_cpu_ns=7380.583 vg_wall_ns=6770.974 grav_wall_ns=7379.797
+BENCH_ROUND round=6 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11936.167 grav_cpu_ns=24365.425 vg_wall_ns=11937.283 grav_wall_ns=24366.392
+BENCH_ROUND round=6 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12694.025 grav_cpu_ns=25203.700 vg_wall_ns=12695.242 grav_wall_ns=25208.658
+BENCH_ROUND round=6 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=494056.035 grav_cpu_ns=925962.700 vg_wall_ns=494402.085 grav_wall_ns=926030.210
+BENCH_ROUNDINFO round=6 secs=9.8 load1_start=0.96 load1_end=0.97 load1_max=0.97 load5=0.58 load15=0.28 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=7 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28869.104 grav_cpu_ns=31792.796 vg_wall_ns=28869.358 grav_wall_ns=31795.250
+BENCH_ROUND round=7 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41445.614 grav_cpu_ns=139750.088 vg_wall_ns=41454.141 grav_wall_ns=139764.281
+BENCH_ROUND round=7 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3895.711 grav_cpu_ns=4361.418 vg_wall_ns=3895.852 grav_wall_ns=4361.325
+BENCH_ROUND round=7 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5679.076 grav_cpu_ns=19006.575 vg_wall_ns=5680.462 grav_wall_ns=19007.882
+BENCH_ROUND round=7 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1096.834 grav_cpu_ns=3796.694 vg_wall_ns=1096.866 grav_wall_ns=3797.085
+BENCH_ROUND round=7 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1285.291 grav_cpu_ns=7285.825 vg_wall_ns=1285.283 grav_wall_ns=7286.491
+BENCH_ROUND round=7 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4661.565 grav_cpu_ns=11147.157 vg_wall_ns=4661.809 grav_wall_ns=11148.051
+BENCH_ROUND round=7 order=grav,vg bench=x25519-ecdh vg_cpu_ns=20892.215 grav_cpu_ns=20044.680 vg_wall_ns=20891.229 grav_wall_ns=20044.931
+BENCH_ROUND round=7 order=grav,vg bench=p256-ecdh vg_cpu_ns=35628.891 grav_cpu_ns=52053.225 vg_wall_ns=35632.717 grav_wall_ns=52054.100
+BENCH_ROUND round=7 order=grav,vg bench=p384-ecdh vg_cpu_ns=88846.874 grav_cpu_ns=153803.576 vg_wall_ns=88848.368 grav_wall_ns=153831.094
+BENCH_ROUND round=7 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36141.514 grav_cpu_ns=51703.055 vg_wall_ns=36146.167 grav_wall_ns=51705.514
+BENCH_ROUND round=7 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9663.125 grav_cpu_ns=38042.014 vg_wall_ns=9666.500 grav_wall_ns=38041.000
+BENCH_ROUND round=7 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=91718.619 grav_cpu_ns=269694.582 vg_wall_ns=91714.219 grav_wall_ns=269714.089
+BENCH_ROUND round=7 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19029.401 grav_cpu_ns=169379.608 vg_wall_ns=19028.854 grav_wall_ns=169383.359
+BENCH_ROUND round=7 order=grav,vg bench=ed25519-verify vg_cpu_ns=30964.157 grav_cpu_ns=26978.729 vg_wall_ns=30968.792 grav_wall_ns=26976.666
+BENCH_ROUND round=7 order=grav,vg bench=ed25519-sign vg_cpu_ns=6822.969 grav_cpu_ns=7149.417 vg_wall_ns=6823.453 grav_wall_ns=7148.870
+BENCH_ROUND round=7 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11761.333 grav_cpu_ns=25065.442 vg_wall_ns=11760.617 grav_wall_ns=25064.542
+BENCH_ROUND round=7 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=13450.417 grav_cpu_ns=25251.292 vg_wall_ns=13449.158 grav_wall_ns=25252.467
+BENCH_ROUND round=7 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=486946.665 grav_cpu_ns=917040.205 vg_wall_ns=487136.460 grav_wall_ns=917112.500
+BENCH_ROUNDINFO round=7 secs=9.8 load1_start=0.97 load1_end=0.97 load1_max=0.97 load5=0.59 load15=0.29 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.001,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=8 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28899.346 grav_cpu_ns=31784.879 vg_wall_ns=28900.921 grav_wall_ns=31787.688
+BENCH_ROUND round=8 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41550.666 grav_cpu_ns=139405.702 vg_wall_ns=41550.802 grav_wall_ns=139416.677
+BENCH_ROUND round=8 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3835.292 grav_cpu_ns=4406.580 vg_wall_ns=3836.591 grav_wall_ns=4407.492
+BENCH_ROUND round=8 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5634.066 grav_cpu_ns=18926.035 vg_wall_ns=5635.080 grav_wall_ns=18927.978
+BENCH_ROUND round=8 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1094.863 grav_cpu_ns=3840.781 vg_wall_ns=1095.066 grav_wall_ns=3841.913
+BENCH_ROUND round=8 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1330.568 grav_cpu_ns=7407.602 vg_wall_ns=1330.678 grav_wall_ns=7408.395
+BENCH_ROUND round=8 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4650.582 grav_cpu_ns=11250.389 vg_wall_ns=4650.580 grav_wall_ns=11251.296
+BENCH_ROUND round=8 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21233.438 grav_cpu_ns=20065.597 vg_wall_ns=21243.229 grav_wall_ns=20065.694
+BENCH_ROUND round=8 order=vg,grav bench=p256-ecdh vg_cpu_ns=35468.558 grav_cpu_ns=52441.133 vg_wall_ns=35468.558 grav_wall_ns=52446.125
+BENCH_ROUND round=8 order=vg,grav bench=p384-ecdh vg_cpu_ns=88341.371 grav_cpu_ns=157580.746 vg_wall_ns=88346.667 grav_wall_ns=157602.934
+BENCH_ROUND round=8 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36081.958 grav_cpu_ns=51978.777 vg_wall_ns=36079.639 grav_wall_ns=51983.486
+BENCH_ROUND round=8 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10058.028 grav_cpu_ns=36696.944 vg_wall_ns=10057.056 grav_wall_ns=36699.417
+BENCH_ROUND round=8 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=95307.005 grav_cpu_ns=271246.379 vg_wall_ns=95322.578 grav_wall_ns=271267.735
+BENCH_ROUND round=8 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19842.031 grav_cpu_ns=168372.317 vg_wall_ns=19839.297 grav_wall_ns=168379.635
+BENCH_ROUND round=8 order=vg,grav bench=ed25519-verify vg_cpu_ns=31501.844 grav_cpu_ns=27345.000 vg_wall_ns=31500.719 grav_wall_ns=27342.271
+BENCH_ROUND round=8 order=vg,grav bench=ed25519-sign vg_cpu_ns=6829.771 grav_cpu_ns=7233.469 vg_wall_ns=6828.880 grav_wall_ns=7233.838
+BENCH_ROUND round=8 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=12034.100 grav_cpu_ns=24464.066 vg_wall_ns=12034.925 grav_wall_ns=24468.567
+BENCH_ROUND round=8 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12338.583 grav_cpu_ns=25480.200 vg_wall_ns=12339.742 grav_wall_ns=25480.325
+BENCH_ROUND round=8 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=503829.585 grav_cpu_ns=926492.495 vg_wall_ns=504186.250 grav_wall_ns=926598.125
+BENCH_ROUNDINFO round=8 secs=9.8 load1_start=0.97 load1_end=0.98 load1_max=0.98 load5=0.60 load15=0.30 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=9 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28941.529 grav_cpu_ns=31977.767 vg_wall_ns=28945.088 grav_wall_ns=31981.696
+BENCH_ROUND round=9 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41496.901 grav_cpu_ns=140312.676 vg_wall_ns=41499.115 grav_wall_ns=140322.547
+BENCH_ROUND round=9 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3843.558 grav_cpu_ns=4418.565 vg_wall_ns=3844.492 grav_wall_ns=4418.895
+BENCH_ROUND round=9 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5751.642 grav_cpu_ns=18985.389 vg_wall_ns=5751.708 grav_wall_ns=18987.440
+BENCH_ROUND round=9 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1092.168 grav_cpu_ns=3746.019 vg_wall_ns=1092.209 grav_wall_ns=3746.340
+BENCH_ROUND round=9 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1304.408 grav_cpu_ns=7300.233 vg_wall_ns=1304.339 grav_wall_ns=7300.710
+BENCH_ROUND round=9 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4629.575 grav_cpu_ns=11025.956 vg_wall_ns=4629.966 grav_wall_ns=11027.779
+BENCH_ROUND round=9 order=grav,vg bench=x25519-ecdh vg_cpu_ns=20911.625 grav_cpu_ns=19787.292 vg_wall_ns=20909.771 grav_wall_ns=19785.903
+BENCH_ROUND round=9 order=grav,vg bench=p256-ecdh vg_cpu_ns=35331.108 grav_cpu_ns=51872.833 vg_wall_ns=35335.058 grav_wall_ns=51875.958
+BENCH_ROUND round=9 order=grav,vg bench=p384-ecdh vg_cpu_ns=90539.357 grav_cpu_ns=154785.485 vg_wall_ns=90553.906 grav_wall_ns=154786.980
+BENCH_ROUND round=9 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=37459.194 grav_cpu_ns=52736.000 vg_wall_ns=37456.931 grav_wall_ns=52746.222
+BENCH_ROUND round=9 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=10155.319 grav_cpu_ns=37350.945 vg_wall_ns=10158.181 grav_wall_ns=37356.764
+BENCH_ROUND round=9 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=94742.838 grav_cpu_ns=272582.499 vg_wall_ns=94746.797 grav_wall_ns=272603.282
+BENCH_ROUND round=9 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=20314.219 grav_cpu_ns=174025.416 vg_wall_ns=20315.625 grav_wall_ns=174045.391
+BENCH_ROUND round=9 order=grav,vg bench=ed25519-verify vg_cpu_ns=31910.666 grav_cpu_ns=27072.167 vg_wall_ns=31909.312 grav_wall_ns=27074.989
+BENCH_ROUND round=9 order=grav,vg bench=ed25519-sign vg_cpu_ns=6651.823 grav_cpu_ns=7457.281 vg_wall_ns=6651.026 grav_wall_ns=7456.786
+BENCH_ROUND round=9 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11940.450 grav_cpu_ns=24478.925 vg_wall_ns=11939.275 grav_wall_ns=24479.208
+BENCH_ROUND round=9 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12897.767 grav_cpu_ns=25513.975 vg_wall_ns=12901.200 grav_wall_ns=25512.408
+BENCH_ROUND round=9 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=492927.090 grav_cpu_ns=927951.455 vg_wall_ns=493200.835 grav_wall_ns=927964.580
+BENCH_ROUNDINFO round=9 secs=9.8 load1_start=0.98 load1_end=0.98 load1_max=0.98 load5=0.61 load15=0.30 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=10 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28631.254 grav_cpu_ns=31821.425 vg_wall_ns=28634.446 grav_wall_ns=31822.667
+BENCH_ROUND round=10 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41836.442 grav_cpu_ns=140504.937 vg_wall_ns=41839.771 grav_wall_ns=140515.771
+BENCH_ROUND round=10 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3885.474 grav_cpu_ns=4392.442 vg_wall_ns=3886.003 grav_wall_ns=4393.070
+BENCH_ROUND round=10 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5767.130 grav_cpu_ns=18853.312 vg_wall_ns=5788.645 grav_wall_ns=18854.909
+BENCH_ROUND round=10 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1061.702 grav_cpu_ns=3804.019 vg_wall_ns=1061.643 grav_wall_ns=3835.202
+BENCH_ROUND round=10 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1279.132 grav_cpu_ns=7296.555 vg_wall_ns=1279.142 grav_wall_ns=7297.044
+BENCH_ROUND round=10 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4640.339 grav_cpu_ns=11066.096 vg_wall_ns=4640.542 grav_wall_ns=11066.806
+BENCH_ROUND round=10 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21122.229 grav_cpu_ns=20314.833 vg_wall_ns=21125.785 grav_wall_ns=20315.333
+BENCH_ROUND round=10 order=vg,grav bench=p256-ecdh vg_cpu_ns=35414.966 grav_cpu_ns=52522.400 vg_wall_ns=35413.950 grav_wall_ns=52524.742
+BENCH_ROUND round=10 order=vg,grav bench=p384-ecdh vg_cpu_ns=88549.201 grav_cpu_ns=154389.200 vg_wall_ns=88552.812 grav_wall_ns=154394.202
+BENCH_ROUND round=10 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36926.861 grav_cpu_ns=51316.791 vg_wall_ns=36924.875 grav_wall_ns=51332.556
+BENCH_ROUND round=10 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10049.347 grav_cpu_ns=37058.653 vg_wall_ns=10050.722 grav_wall_ns=37057.139
+BENCH_ROUND round=10 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=93958.750 grav_cpu_ns=268761.379 vg_wall_ns=93961.484 grav_wall_ns=268795.938
+BENCH_ROUND round=10 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19745.156 grav_cpu_ns=167247.811 vg_wall_ns=19743.047 grav_wall_ns=167270.599
+BENCH_ROUND round=10 order=vg,grav bench=ed25519-verify vg_cpu_ns=30810.843 grav_cpu_ns=27263.500 vg_wall_ns=30822.906 grav_wall_ns=27264.552
+BENCH_ROUND round=10 order=vg,grav bench=ed25519-sign vg_cpu_ns=6679.901 grav_cpu_ns=7327.823 vg_wall_ns=6680.526 grav_wall_ns=7327.172
+BENCH_ROUND round=10 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11819.608 grav_cpu_ns=23852.725 vg_wall_ns=11818.333 grav_wall_ns=23854.258
+BENCH_ROUND round=10 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12729.800 grav_cpu_ns=25237.717 vg_wall_ns=12729.275 grav_wall_ns=25235.983
+BENCH_ROUND round=10 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=517434.370 grav_cpu_ns=906422.920 vg_wall_ns=517810.210 grav_wall_ns=906531.880
+BENCH_ROUNDINFO round=10 secs=9.8 load1_start=0.98 load1_end=0.98 load1_max=0.98 load5=0.63 load15=0.31 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.001,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=11 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28507.987 grav_cpu_ns=31876.104 vg_wall_ns=28511.696 grav_wall_ns=31876.967
+BENCH_ROUND round=11 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41461.807 grav_cpu_ns=140621.260 vg_wall_ns=41463.781 grav_wall_ns=140632.531
+BENCH_ROUND round=11 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3922.032 grav_cpu_ns=4406.474 vg_wall_ns=3922.194 grav_wall_ns=4407.637
+BENCH_ROUND round=11 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5686.773 grav_cpu_ns=18969.653 vg_wall_ns=5686.883 grav_wall_ns=18972.676
+BENCH_ROUND round=11 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1102.938 grav_cpu_ns=3784.157 vg_wall_ns=1102.970 grav_wall_ns=3784.498
+BENCH_ROUND round=11 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1314.275 grav_cpu_ns=7370.015 vg_wall_ns=1314.503 grav_wall_ns=7370.485
+BENCH_ROUND round=11 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4656.826 grav_cpu_ns=11084.308 vg_wall_ns=4656.998 grav_wall_ns=11084.983
+BENCH_ROUND round=11 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21311.444 grav_cpu_ns=19770.834 vg_wall_ns=21313.792 grav_wall_ns=19771.472
+BENCH_ROUND round=11 order=grav,vg bench=p256-ecdh vg_cpu_ns=35492.308 grav_cpu_ns=51606.033 vg_wall_ns=35491.508 grav_wall_ns=51613.050
+BENCH_ROUND round=11 order=grav,vg bench=p384-ecdh vg_cpu_ns=89389.531 grav_cpu_ns=155398.993 vg_wall_ns=89389.236 grav_wall_ns=155423.004
+BENCH_ROUND round=11 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36735.819 grav_cpu_ns=50781.042 vg_wall_ns=36740.986 grav_wall_ns=50778.875
+BENCH_ROUND round=11 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9749.667 grav_cpu_ns=36835.444 vg_wall_ns=9757.486 grav_wall_ns=36834.431
+BENCH_ROUND round=11 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=94457.056 grav_cpu_ns=270658.437 vg_wall_ns=94466.667 grav_wall_ns=270671.406
+BENCH_ROUND round=11 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19966.302 grav_cpu_ns=168362.213 vg_wall_ns=19965.000 grav_wall_ns=168387.448
+BENCH_ROUND round=11 order=grav,vg bench=ed25519-verify vg_cpu_ns=31886.281 grav_cpu_ns=26877.958 vg_wall_ns=31888.166 grav_wall_ns=26876.323
+BENCH_ROUND round=11 order=grav,vg bench=ed25519-sign vg_cpu_ns=6925.766 grav_cpu_ns=7550.979 vg_wall_ns=6925.005 grav_wall_ns=7550.146
+BENCH_ROUND round=11 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11710.250 grav_cpu_ns=23950.358 vg_wall_ns=11709.017 grav_wall_ns=23951.058
+BENCH_ROUND round=11 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=13219.408 grav_cpu_ns=25359.433 vg_wall_ns=13219.483 grav_wall_ns=25357.783
+BENCH_ROUND round=11 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=496235.840 grav_cpu_ns=937433.955 vg_wall_ns=496589.585 grav_wall_ns=937400.835
+BENCH_ROUNDINFO round=11 secs=9.8 load1_start=0.98 load1_end=0.99 load1_max=0.99 load5=0.64 load15=0.32 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=12 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28658.392 grav_cpu_ns=31805.783 vg_wall_ns=28661.529 grav_wall_ns=31806.787
+BENCH_ROUND round=12 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41778.687 grav_cpu_ns=140478.635 vg_wall_ns=41781.891 grav_wall_ns=140488.906
+BENCH_ROUND round=12 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3902.994 grav_cpu_ns=4418.003 vg_wall_ns=3903.183 grav_wall_ns=4418.052
+BENCH_ROUND round=12 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5729.061 grav_cpu_ns=18856.648 vg_wall_ns=5729.832 grav_wall_ns=18860.126
+BENCH_ROUND round=12 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1079.607 grav_cpu_ns=3766.817 vg_wall_ns=1079.562 grav_wall_ns=3766.852
+BENCH_ROUND round=12 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1333.648 grav_cpu_ns=7354.616 vg_wall_ns=1333.746 grav_wall_ns=7355.151
+BENCH_ROUND round=12 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4646.029 grav_cpu_ns=11103.930 vg_wall_ns=4646.402 grav_wall_ns=11104.854
+BENCH_ROUND round=12 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21227.916 grav_cpu_ns=19946.618 vg_wall_ns=21226.590 grav_wall_ns=19947.632
+BENCH_ROUND round=12 order=vg,grav bench=p256-ecdh vg_cpu_ns=35598.816 grav_cpu_ns=51892.333 vg_wall_ns=35599.867 grav_wall_ns=51895.250
+BENCH_ROUND round=12 order=vg,grav bench=p384-ecdh vg_cpu_ns=89845.121 grav_cpu_ns=155639.218 vg_wall_ns=89851.962 grav_wall_ns=155650.903
+BENCH_ROUND round=12 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=37263.750 grav_cpu_ns=52415.583 vg_wall_ns=37262.250 grav_wall_ns=52445.264
+BENCH_ROUND round=12 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10304.514 grav_cpu_ns=37079.972 vg_wall_ns=10302.736 grav_wall_ns=37078.972
+BENCH_ROUND round=12 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=94477.603 grav_cpu_ns=271637.681 vg_wall_ns=94486.589 grav_wall_ns=271696.432
+BENCH_ROUND round=12 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=20021.744 grav_cpu_ns=171557.239 vg_wall_ns=20018.203 grav_wall_ns=171562.786
+BENCH_ROUND round=12 order=vg,grav bench=ed25519-verify vg_cpu_ns=31208.531 grav_cpu_ns=28239.125 vg_wall_ns=31214.094 grav_wall_ns=28240.323
+BENCH_ROUND round=12 order=vg,grav bench=ed25519-sign vg_cpu_ns=6730.453 grav_cpu_ns=7194.115 vg_wall_ns=6729.922 grav_wall_ns=7193.422
+BENCH_ROUND round=12 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=12029.758 grav_cpu_ns=24247.492 vg_wall_ns=12036.942 grav_wall_ns=24247.542
+BENCH_ROUND round=12 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12703.267 grav_cpu_ns=24998.291 vg_wall_ns=12701.817 grav_wall_ns=24999.358
+BENCH_ROUND round=12 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=505272.695 grav_cpu_ns=915246.870 vg_wall_ns=505589.795 grav_wall_ns=915258.960
+BENCH_ROUNDINFO round=12 secs=9.8 load1_start=0.99 load1_end=0.99 load1_max=0.99 load5=0.65 load15=0.33 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=13 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28712.896 grav_cpu_ns=32140.541 vg_wall_ns=28716.471 grav_wall_ns=32140.871
+BENCH_ROUND round=13 order=grav,vg bench=sha384/64KiB vg_cpu_ns=42194.088 grav_cpu_ns=141743.937 vg_wall_ns=42193.500 grav_wall_ns=141753.474
+BENCH_ROUND round=13 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3918.668 grav_cpu_ns=4460.768 vg_wall_ns=3919.219 grav_wall_ns=4460.848
+BENCH_ROUND round=13 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5764.409 grav_cpu_ns=18908.471 vg_wall_ns=5764.738 grav_wall_ns=18910.436
+BENCH_ROUND round=13 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1067.297 grav_cpu_ns=3772.301 vg_wall_ns=1067.245 grav_wall_ns=3773.120
+BENCH_ROUND round=13 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1322.708 grav_cpu_ns=7450.137 vg_wall_ns=1322.820 grav_wall_ns=7450.472
+BENCH_ROUND round=13 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4664.801 grav_cpu_ns=11112.738 vg_wall_ns=4664.753 grav_wall_ns=11113.695
+BENCH_ROUND round=13 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21195.701 grav_cpu_ns=19763.576 vg_wall_ns=21196.993 grav_wall_ns=19763.924
+BENCH_ROUND round=13 order=grav,vg bench=p256-ecdh vg_cpu_ns=35702.600 grav_cpu_ns=51460.692 vg_wall_ns=35703.967 grav_wall_ns=51464.817
+BENCH_ROUND round=13 order=grav,vg bench=p384-ecdh vg_cpu_ns=89425.138 grav_cpu_ns=154372.395 vg_wall_ns=89429.635 grav_wall_ns=154379.306
+BENCH_ROUND round=13 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36960.792 grav_cpu_ns=50639.041 vg_wall_ns=36962.680 grav_wall_ns=50643.181
+BENCH_ROUND round=13 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9720.083 grav_cpu_ns=36601.194 vg_wall_ns=9718.125 grav_wall_ns=36600.097
+BENCH_ROUND round=13 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=93030.313 grav_cpu_ns=275777.786 vg_wall_ns=93043.229 grav_wall_ns=275818.776
+BENCH_ROUND round=13 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19212.994 grav_cpu_ns=170620.806 vg_wall_ns=19219.766 grav_wall_ns=170636.120
+BENCH_ROUND round=13 order=grav,vg bench=ed25519-verify vg_cpu_ns=31615.229 grav_cpu_ns=26665.354 vg_wall_ns=31616.302 grav_wall_ns=26664.802
+BENCH_ROUND round=13 order=grav,vg bench=ed25519-sign vg_cpu_ns=6845.177 grav_cpu_ns=7217.505 vg_wall_ns=6845.292 grav_wall_ns=7218.307
+BENCH_ROUND round=13 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11616.617 grav_cpu_ns=24152.867 vg_wall_ns=11616.433 grav_wall_ns=24151.450
+BENCH_ROUND round=13 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=13171.708 grav_cpu_ns=24878.808 vg_wall_ns=13170.358 grav_wall_ns=24881.975
+BENCH_ROUND round=13 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=495647.715 grav_cpu_ns=925715.005 vg_wall_ns=495902.710 grav_wall_ns=925985.625
+BENCH_ROUNDINFO round=13 secs=9.8 load1_start=0.99 load1_end=0.99 load1_max=0.99 load5=0.66 load15=0.33 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=14 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28684.112 grav_cpu_ns=31734.333 vg_wall_ns=28684.750 grav_wall_ns=31737.017
+BENCH_ROUND round=14 order=vg,grav bench=sha384/64KiB vg_cpu_ns=42270.963 grav_cpu_ns=140448.656 vg_wall_ns=42274.490 grav_wall_ns=140461.959
+BENCH_ROUND round=14 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3853.011 grav_cpu_ns=4454.670 vg_wall_ns=3852.799 grav_wall_ns=4454.542
+BENCH_ROUND round=14 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5734.992 grav_cpu_ns=19015.250 vg_wall_ns=5735.172 grav_wall_ns=19016.863
+BENCH_ROUND round=14 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1069.069 grav_cpu_ns=3823.340 vg_wall_ns=1069.040 grav_wall_ns=3825.150
+BENCH_ROUND round=14 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1324.357 grav_cpu_ns=7349.277 vg_wall_ns=1324.465 grav_wall_ns=7349.688
+BENCH_ROUND round=14 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4649.510 grav_cpu_ns=11073.064 vg_wall_ns=4649.903 grav_wall_ns=11073.915
+BENCH_ROUND round=14 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21318.965 grav_cpu_ns=19994.299 vg_wall_ns=21317.500 grav_wall_ns=19993.326
+BENCH_ROUND round=14 order=vg,grav bench=p256-ecdh vg_cpu_ns=35483.908 grav_cpu_ns=51801.691 vg_wall_ns=35484.992 grav_wall_ns=51801.533
+BENCH_ROUND round=14 order=vg,grav bench=p384-ecdh vg_cpu_ns=89031.823 grav_cpu_ns=157642.882 vg_wall_ns=89045.781 grav_wall_ns=157649.740
+BENCH_ROUND round=14 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36207.903 grav_cpu_ns=51764.097 vg_wall_ns=36214.125 grav_wall_ns=51761.222
+BENCH_ROUND round=14 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=9880.889 grav_cpu_ns=37870.347 vg_wall_ns=9882.014 grav_wall_ns=37871.889
+BENCH_ROUND round=14 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=92497.083 grav_cpu_ns=271088.280 vg_wall_ns=92514.036 grav_wall_ns=271087.370
+BENCH_ROUND round=14 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19820.781 grav_cpu_ns=170524.662 vg_wall_ns=19817.109 grav_wall_ns=170560.495
+BENCH_ROUND round=14 order=vg,grav bench=ed25519-verify vg_cpu_ns=31604.708 grav_cpu_ns=27009.562 vg_wall_ns=31603.052 grav_wall_ns=27017.167
+BENCH_ROUND round=14 order=vg,grav bench=ed25519-sign vg_cpu_ns=6798.125 grav_cpu_ns=7260.901 vg_wall_ns=6799.948 grav_wall_ns=7259.958
+BENCH_ROUND round=14 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11995.067 grav_cpu_ns=24170.042 vg_wall_ns=11994.125 grav_wall_ns=24171.392
+BENCH_ROUND round=14 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12962.308 grav_cpu_ns=25329.958 vg_wall_ns=12962.950 grav_wall_ns=25328.592
+BENCH_ROUND round=14 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=498761.050 grav_cpu_ns=900188.330 vg_wall_ns=499114.375 grav_wall_ns=900149.585
+BENCH_ROUNDINFO round=14 secs=9.8 load1_start=0.99 load1_end=0.99 load1_max=0.99 load5=0.67 load15=0.34 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=15 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28678.937 grav_cpu_ns=31691.371 vg_wall_ns=28678.150 grav_wall_ns=31695.800
+BENCH_ROUND round=15 order=grav,vg bench=sha384/64KiB vg_cpu_ns=42263.109 grav_cpu_ns=139984.588 vg_wall_ns=42264.755 grav_wall_ns=139997.714
+BENCH_ROUND round=15 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3853.772 grav_cpu_ns=4409.827 vg_wall_ns=3854.104 grav_wall_ns=4410.081
+BENCH_ROUND round=15 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5885.449 grav_cpu_ns=18927.743 vg_wall_ns=5886.062 grav_wall_ns=18928.274
+BENCH_ROUND round=15 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1106.762 grav_cpu_ns=3811.860 vg_wall_ns=1107.244 grav_wall_ns=3812.212
+BENCH_ROUND round=15 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1287.740 grav_cpu_ns=7395.774 vg_wall_ns=1287.656 grav_wall_ns=7396.436
+BENCH_ROUND round=15 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4655.586 grav_cpu_ns=11035.587 vg_wall_ns=4655.772 grav_wall_ns=11036.472
+BENCH_ROUND round=15 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21120.368 grav_cpu_ns=20601.791 vg_wall_ns=21122.792 grav_wall_ns=20600.965
+BENCH_ROUND round=15 order=grav,vg bench=p256-ecdh vg_cpu_ns=35015.742 grav_cpu_ns=52513.158 vg_wall_ns=35020.250 grav_wall_ns=52513.342
+BENCH_ROUND round=15 order=grav,vg bench=p384-ecdh vg_cpu_ns=88123.541 grav_cpu_ns=156055.486 vg_wall_ns=88130.503 grav_wall_ns=156064.549
+BENCH_ROUND round=15 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36451.472 grav_cpu_ns=50243.375 vg_wall_ns=36447.736 grav_wall_ns=50249.056
+BENCH_ROUND round=15 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=10267.194 grav_cpu_ns=37564.570 vg_wall_ns=10265.611 grav_wall_ns=37567.097
+BENCH_ROUND round=15 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=92709.479 grav_cpu_ns=271609.478 vg_wall_ns=92711.511 grav_wall_ns=271624.454
+BENCH_ROUND round=15 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19340.677 grav_cpu_ns=172021.145 vg_wall_ns=19356.745 grav_wall_ns=172024.323
+BENCH_ROUND round=15 order=grav,vg bench=ed25519-verify vg_cpu_ns=31387.281 grav_cpu_ns=27113.781 vg_wall_ns=31385.552 grav_wall_ns=27115.239
+BENCH_ROUND round=15 order=grav,vg bench=ed25519-sign vg_cpu_ns=7028.859 grav_cpu_ns=7279.047 vg_wall_ns=7028.354 grav_wall_ns=7289.068
+BENCH_ROUND round=15 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=12691.458 grav_cpu_ns=24165.233 vg_wall_ns=12693.400 grav_wall_ns=24168.167
+BENCH_ROUND round=15 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12524.333 grav_cpu_ns=25008.667 vg_wall_ns=12528.550 grav_wall_ns=25007.350
+BENCH_ROUND round=15 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=495715.635 grav_cpu_ns=943472.295 vg_wall_ns=496109.790 grav_wall_ns=943564.165
+BENCH_ROUNDINFO round=15 secs=9.8 load1_start=0.99 load1_end=0.99 load1_max=0.99 load5=0.69 load15=0.35 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:0.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:1.000 freq_khz=-
+BENCH_ROUND round=16 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28662.154 grav_cpu_ns=32057.825 vg_wall_ns=28663.600 grav_wall_ns=32059.450
+BENCH_ROUND round=16 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41892.380 grav_cpu_ns=140705.927 vg_wall_ns=41893.859 grav_wall_ns=140717.292
+BENCH_ROUND round=16 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3858.365 grav_cpu_ns=4393.294 vg_wall_ns=3858.219 grav_wall_ns=4393.239
+BENCH_ROUND round=16 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5811.663 grav_cpu_ns=19136.904 vg_wall_ns=5811.750 grav_wall_ns=19139.404
+BENCH_ROUND round=16 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1094.515 grav_cpu_ns=3803.389 vg_wall_ns=1094.555 grav_wall_ns=3803.799
+BENCH_ROUND round=16 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1329.255 grav_cpu_ns=7392.806 vg_wall_ns=1329.355 grav_wall_ns=7393.432
+BENCH_ROUND round=16 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4617.726 grav_cpu_ns=11066.252 vg_wall_ns=4618.168 grav_wall_ns=11072.283
+BENCH_ROUND round=16 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21093.132 grav_cpu_ns=20175.111 vg_wall_ns=21092.118 grav_wall_ns=20454.979
+BENCH_ROUND round=16 order=vg,grav bench=p256-ecdh vg_cpu_ns=35869.742 grav_cpu_ns=51638.083 vg_wall_ns=35870.200 grav_wall_ns=51646.858
+BENCH_ROUND round=16 order=vg,grav bench=p384-ecdh vg_cpu_ns=90383.367 grav_cpu_ns=157343.020 vg_wall_ns=90381.615 grav_wall_ns=157431.997
+BENCH_ROUND round=16 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=36810.903 grav_cpu_ns=52151.152 vg_wall_ns=36808.486 grav_wall_ns=52160.222
+BENCH_ROUND round=16 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=10187.264 grav_cpu_ns=37436.250 vg_wall_ns=10188.972 grav_wall_ns=37440.430
+BENCH_ROUND round=16 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=92270.572 grav_cpu_ns=273479.609 vg_wall_ns=92272.318 grav_wall_ns=273487.552
+BENCH_ROUND round=16 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19349.401 grav_cpu_ns=172092.421 vg_wall_ns=19346.901 grav_wall_ns=172104.349
+BENCH_ROUND round=16 order=vg,grav bench=ed25519-verify vg_cpu_ns=30725.396 grav_cpu_ns=27094.125 vg_wall_ns=30728.854 grav_wall_ns=27097.271
+BENCH_ROUND round=16 order=vg,grav bench=ed25519-sign vg_cpu_ns=7087.375 grav_cpu_ns=7429.917 vg_wall_ns=7086.474 grav_wall_ns=7429.359
+BENCH_ROUND round=16 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11582.550 grav_cpu_ns=26376.067 vg_wall_ns=11580.342 grav_wall_ns=26375.025
+BENCH_ROUND round=16 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12247.717 grav_cpu_ns=25402.458 vg_wall_ns=12246.158 grav_wall_ns=25405.417
+BENCH_ROUND round=16 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=493775.210 grav_cpu_ns=921658.535 vg_wall_ns=493758.335 grav_wall_ns=921783.540
+BENCH_ROUNDINFO round=16 secs=9.8 load1_start=0.99 load1_end=1.00 load1_max=1.00 load5=0.70 load15=0.36 contended=false host_busy_cores=1.00 mon=cpu0:0.107,cpu1:0.000,cpu2:0.000,cpu3:0.242,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:0.654 freq_khz=-
+BENCH_ROUND round=17 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28911.362 grav_cpu_ns=31922.137 vg_wall_ns=28911.438 grav_wall_ns=31923.267
+BENCH_ROUND round=17 order=grav,vg bench=sha384/64KiB vg_cpu_ns=42763.427 grav_cpu_ns=140671.224 vg_wall_ns=42767.859 grav_wall_ns=140680.391
+BENCH_ROUND round=17 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3963.916 grav_cpu_ns=4478.474 vg_wall_ns=3963.773 grav_wall_ns=4479.276
+BENCH_ROUND round=17 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5686.903 grav_cpu_ns=18910.909 vg_wall_ns=5687.285 grav_wall_ns=18911.450
+BENCH_ROUND round=17 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1120.630 grav_cpu_ns=3749.197 vg_wall_ns=1120.672 grav_wall_ns=3749.250
+BENCH_ROUND round=17 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1304.897 grav_cpu_ns=7387.953 vg_wall_ns=1304.948 grav_wall_ns=7388.645
+BENCH_ROUND round=17 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4711.581 grav_cpu_ns=11097.095 vg_wall_ns=4712.130 grav_wall_ns=11097.726
+BENCH_ROUND round=17 order=grav,vg bench=x25519-ecdh vg_cpu_ns=21202.674 grav_cpu_ns=19574.604 vg_wall_ns=21201.680 grav_wall_ns=19575.160
+BENCH_ROUND round=17 order=grav,vg bench=p256-ecdh vg_cpu_ns=35392.850 grav_cpu_ns=52520.175 vg_wall_ns=35391.033 grav_wall_ns=52521.283
+BENCH_ROUND round=17 order=grav,vg bench=p384-ecdh vg_cpu_ns=88057.187 grav_cpu_ns=156794.096 vg_wall_ns=88058.212 grav_wall_ns=156804.462
+BENCH_ROUND round=17 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36623.777 grav_cpu_ns=52208.930 vg_wall_ns=36625.708 grav_wall_ns=52207.236
+BENCH_ROUND round=17 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9858.833 grav_cpu_ns=37143.180 vg_wall_ns=9859.083 grav_wall_ns=37141.403
+BENCH_ROUND round=17 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=91656.484 grav_cpu_ns=274413.670 vg_wall_ns=91652.266 grav_wall_ns=274453.021
+BENCH_ROUND round=17 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19392.631 grav_cpu_ns=172419.219 vg_wall_ns=19390.312 grav_wall_ns=172423.672
+BENCH_ROUND round=17 order=grav,vg bench=ed25519-verify vg_cpu_ns=30770.823 grav_cpu_ns=28146.396 vg_wall_ns=30770.833 grav_wall_ns=28158.584
+BENCH_ROUND round=17 order=grav,vg bench=ed25519-sign vg_cpu_ns=6704.021 grav_cpu_ns=7360.057 vg_wall_ns=6703.849 grav_wall_ns=7361.104
+BENCH_ROUND round=17 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11479.492 grav_cpu_ns=25379.641 vg_wall_ns=11480.167 grav_wall_ns=25378.525
+BENCH_ROUND round=17 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=12490.992 grav_cpu_ns=25245.666 vg_wall_ns=12489.992 grav_wall_ns=25246.425
+BENCH_ROUND round=17 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=500261.665 grav_cpu_ns=903460.620 vg_wall_ns=500248.960 grav_wall_ns=903488.545
+BENCH_ROUNDINFO round=17 secs=9.8 load1_start=1.00 load1_end=1.00 load1_max=1.00 load5=0.71 load15=0.37 contended=false host_busy_cores=1.00 mon=cpu0:0.001,cpu1:0.000,cpu2:0.000,cpu3:1.000,cpu4:0.000,cpu5:0.000,cpu6:0.001,cpu7:0.000,cpu8:0.000 freq_khz=-
+BENCH_ROUND round=18 order=vg,grav bench=sha256/64KiB vg_cpu_ns=28764.279 grav_cpu_ns=31681.458 vg_wall_ns=28767.675 grav_wall_ns=31684.579
+BENCH_ROUND round=18 order=vg,grav bench=sha384/64KiB vg_cpu_ns=41037.474 grav_cpu_ns=140865.619 vg_wall_ns=41037.953 grav_wall_ns=140870.761
+BENCH_ROUND round=18 order=vg,grav bench=hmac-sha256/8KiB vg_cpu_ns=3849.723 grav_cpu_ns=4428.626 vg_wall_ns=3850.254 grav_wall_ns=4429.007
+BENCH_ROUND round=18 order=vg,grav bench=hmac-sha384/8KiB vg_cpu_ns=5736.499 grav_cpu_ns=19018.275 vg_wall_ns=5736.532 grav_wall_ns=19018.623
+BENCH_ROUND round=18 order=vg,grav bench=aes128-gcm-seal/8KiB vg_cpu_ns=1083.829 grav_cpu_ns=3839.330 vg_wall_ns=1083.936 grav_wall_ns=3839.487
+BENCH_ROUND round=18 order=vg,grav bench=aes256-gcm-seal/8KiB vg_cpu_ns=1350.531 grav_cpu_ns=7385.188 vg_wall_ns=1350.630 grav_wall_ns=7385.806
+BENCH_ROUND round=18 order=vg,grav bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4690.722 grav_cpu_ns=11166.598 vg_wall_ns=4690.884 grav_wall_ns=11167.528
+BENCH_ROUND round=18 order=vg,grav bench=x25519-ecdh vg_cpu_ns=21597.528 grav_cpu_ns=19929.264 vg_wall_ns=21597.847 grav_wall_ns=19929.750
+BENCH_ROUND round=18 order=vg,grav bench=p256-ecdh vg_cpu_ns=36709.025 grav_cpu_ns=51579.450 vg_wall_ns=36710.383 grav_wall_ns=51581.800
+BENCH_ROUND round=18 order=vg,grav bench=p384-ecdh vg_cpu_ns=89807.742 grav_cpu_ns=156062.361 vg_wall_ns=89804.393 grav_wall_ns=156067.604
+BENCH_ROUND round=18 order=vg,grav bench=p256-ecdsa-verify vg_cpu_ns=37124.694 grav_cpu_ns=50324.694 vg_wall_ns=37123.097 grav_wall_ns=50330.681
+BENCH_ROUND round=18 order=vg,grav bench=p256-ecdsa-sign vg_cpu_ns=9863.986 grav_cpu_ns=37674.861 vg_wall_ns=9860.930 grav_wall_ns=37678.028
+BENCH_ROUND round=18 order=vg,grav bench=p384-ecdsa-verify vg_cpu_ns=94692.135 grav_cpu_ns=270300.155 vg_wall_ns=94688.412 grav_wall_ns=270332.370
+BENCH_ROUND round=18 order=vg,grav bench=p384-ecdsa-sign vg_cpu_ns=19547.396 grav_cpu_ns=170401.952 vg_wall_ns=19542.109 grav_wall_ns=170416.562
+BENCH_ROUND round=18 order=vg,grav bench=ed25519-verify vg_cpu_ns=30884.500 grav_cpu_ns=27154.562 vg_wall_ns=30883.011 grav_wall_ns=27152.490
+BENCH_ROUND round=18 order=vg,grav bench=ed25519-sign vg_cpu_ns=6894.010 grav_cpu_ns=7561.854 vg_wall_ns=6893.333 grav_wall_ns=7561.135
+BENCH_ROUND round=18 order=vg,grav bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=12450.100 grav_cpu_ns=24687.408 vg_wall_ns=12449.133 grav_wall_ns=24690.008
+BENCH_ROUND round=18 order=vg,grav bench=rsa2048-pss-sha256-verify vg_cpu_ns=12764.217 grav_cpu_ns=25229.016 vg_wall_ns=12764.367 grav_wall_ns=25229.575
+BENCH_ROUND round=18 order=vg,grav bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=506881.665 grav_cpu_ns=913225.625 vg_wall_ns=506862.290 grav_wall_ns=913304.795
+BENCH_ROUNDINFO round=18 secs=9.8 load1_start=1.00 load1_end=1.00 load1_max=1.00 load5=0.72 load15=0.37 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:1.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:0.000 freq_khz=-
+BENCH_ROUND round=19 order=grav,vg bench=sha256/64KiB vg_cpu_ns=28763.966 grav_cpu_ns=31908.771 vg_wall_ns=28777.096 grav_wall_ns=31910.646
+BENCH_ROUND round=19 order=grav,vg bench=sha384/64KiB vg_cpu_ns=41648.260 grav_cpu_ns=141571.395 vg_wall_ns=41649.188 grav_wall_ns=141578.802
+BENCH_ROUND round=19 order=grav,vg bench=hmac-sha256/8KiB vg_cpu_ns=3994.724 grav_cpu_ns=4412.196 vg_wall_ns=3995.072 grav_wall_ns=4412.284
+BENCH_ROUND round=19 order=grav,vg bench=hmac-sha384/8KiB vg_cpu_ns=5815.611 grav_cpu_ns=18977.204 vg_wall_ns=5815.495 grav_wall_ns=18978.525
+BENCH_ROUND round=19 order=grav,vg bench=aes128-gcm-seal/8KiB vg_cpu_ns=1072.799 grav_cpu_ns=3810.069 vg_wall_ns=1072.842 grav_wall_ns=3810.197
+BENCH_ROUND round=19 order=grav,vg bench=aes256-gcm-seal/8KiB vg_cpu_ns=1307.160 grav_cpu_ns=7433.320 vg_wall_ns=1307.098 grav_wall_ns=7434.005
+BENCH_ROUND round=19 order=grav,vg bench=chacha20poly1305-seal/8KiB vg_cpu_ns=4667.704 grav_cpu_ns=11088.541 vg_wall_ns=4667.918 grav_wall_ns=11089.160
+BENCH_ROUND round=19 order=grav,vg bench=x25519-ecdh vg_cpu_ns=20935.375 grav_cpu_ns=19811.979 vg_wall_ns=20935.646 grav_wall_ns=19813.576
+BENCH_ROUND round=19 order=grav,vg bench=p256-ecdh vg_cpu_ns=35519.942 grav_cpu_ns=52667.941 vg_wall_ns=35520.733 grav_wall_ns=52669.225
+BENCH_ROUND round=19 order=grav,vg bench=p384-ecdh vg_cpu_ns=91517.638 grav_cpu_ns=156457.204 vg_wall_ns=91517.153 grav_wall_ns=156467.257
+BENCH_ROUND round=19 order=grav,vg bench=p256-ecdsa-verify vg_cpu_ns=36471.292 grav_cpu_ns=52893.902 vg_wall_ns=36468.833 grav_wall_ns=52891.805
+BENCH_ROUND round=19 order=grav,vg bench=p256-ecdsa-sign vg_cpu_ns=9704.445 grav_cpu_ns=37955.417 vg_wall_ns=9703.236 grav_wall_ns=37956.569
+BENCH_ROUND round=19 order=grav,vg bench=p384-ecdsa-verify vg_cpu_ns=95347.812 grav_cpu_ns=274129.972 vg_wall_ns=95357.526 grav_wall_ns=274150.807
+BENCH_ROUND round=19 order=grav,vg bench=p384-ecdsa-sign vg_cpu_ns=19012.448 grav_cpu_ns=171096.744 vg_wall_ns=19011.979 grav_wall_ns=171102.578
+BENCH_ROUND round=19 order=grav,vg bench=ed25519-verify vg_cpu_ns=31309.000 grav_cpu_ns=27242.469 vg_wall_ns=31310.031 grav_wall_ns=27242.688
+BENCH_ROUND round=19 order=grav,vg bench=ed25519-sign vg_cpu_ns=6756.344 grav_cpu_ns=7223.948 vg_wall_ns=6756.667 grav_wall_ns=7222.969
+BENCH_ROUND round=19 order=grav,vg bench=rsa2048-pkcs1-sha256-verify vg_cpu_ns=11927.708 grav_cpu_ns=24733.558 vg_wall_ns=11926.567 grav_wall_ns=24734.175
+BENCH_ROUND round=19 order=grav,vg bench=rsa2048-pss-sha256-verify vg_cpu_ns=13220.850 grav_cpu_ns=25433.758 vg_wall_ns=13221.000 grav_wall_ns=25432.650
+BENCH_ROUND round=19 order=grav,vg bench=rsa2048-pkcs1-sha256-sign vg_cpu_ns=504945.210 grav_cpu_ns=912908.535 vg_wall_ns=504926.455 grav_wall_ns=912880.625
+BENCH_ROUNDINFO round=19 secs=9.8 load1_start=1.00 load1_end=1.00 load1_max=1.00 load5=0.73 load15=0.38 contended=false host_busy_cores=1.00 mon=cpu0:0.000,cpu1:0.000,cpu2:0.000,cpu3:1.000,cpu4:0.000,cpu5:0.000,cpu6:0.000,cpu7:0.000,cpu8:0.000 freq_khz=-
+BENCH_RUN rounds=20 clean_rounds=20 contended_rounds=0
+BENCH_SUMMARY name=sha256/64KiB iters=10000 rounds=20 vg_cpu_ns_med=28742.508 vg_cpu_ns_min=28453.829 vg_cpu_ns_max=29614.604 vg_cpu_ns_q1=28661.213 vg_cpu_ns_q3=28901.467 grav_cpu_ns_med=31863.619 grav_cpu_ns_min=31681.458 grav_cpu_ns_max=32618.529 grav_cpu_ns_q1=31790.817 grav_cpu_ns_q3=31944.564 ratio_med=0.903 ratio_min=0.893 ratio_max=0.911 ratio_q1=0.897 ratio_q3=0.908 ratio_wall_med=0.903 vg_wins=20 ratio_clean_med=0.903 vg_MiB_s=2174.5 grav_MiB_s=1961.5
+BENCH_SUMMARY name=sha384/64KiB iters=8000 rounds=20 vg_cpu_ns_med=41687.945 vg_cpu_ns_min=41037.474 vg_cpu_ns_max=42763.427 vg_cpu_ns_q1=41497.018 vg_cpu_ns_q3=41854.247 grav_cpu_ns_med=140509.846 grav_cpu_ns_min=139405.702 grav_cpu_ns_max=141743.937 grav_cpu_ns_q1=140230.654 grav_cpu_ns_q3=140745.850 ratio_med=0.297 ratio_min=0.291 ratio_max=0.304 ratio_q1=0.295 ratio_q3=0.298 ratio_wall_med=0.297 vg_wins=20 ratio_clean_med=0.297 vg_MiB_s=1499.2 grav_MiB_s=444.8
+BENCH_SUMMARY name=hmac-sha256/8KiB iters=40000 rounds=20 vg_cpu_ns_med=3889.984 vg_cpu_ns_min=3835.292 vg_cpu_ns_max=4018.415 vg_cpu_ns_q1=3857.216 vg_cpu_ns_q3=3919.509 grav_cpu_ns_med=4411.011 grav_cpu_ns_min=4295.686 grav_cpu_ns_max=4478.474 grav_cpu_ns_q1=4389.705 grav_cpu_ns_q3=4444.874 ratio_med=0.884 ratio_min=0.865 ratio_max=0.917 ratio_q1=0.871 ratio_q3=0.893 ratio_wall_med=0.884 vg_wins=20 ratio_clean_med=0.884 vg_MiB_s=2008.4 grav_MiB_s=1771.1
+BENCH_SUMMARY name=hmac-sha384/8KiB iters=36000 rounds=20 vg_cpu_ns_med=5735.745 vg_cpu_ns_min=5634.066 vg_cpu_ns_max=5885.449 vg_cpu_ns_q1=5689.824 vg_cpu_ns_q3=5772.445 grav_cpu_ns_med=18936.625 grav_cpu_ns_min=18832.184 grav_cpu_ns_max=19136.904 grav_cpu_ns_q1=18900.176 grav_cpu_ns_q3=18990.685 ratio_med=0.302 ratio_min=0.298 ratio_max=0.311 ratio_q1=0.301 ratio_q3=0.305 ratio_wall_med=0.302 vg_wins=20 ratio_clean_med=0.302 vg_MiB_s=1362.1 grav_MiB_s=412.6
+BENCH_SUMMARY name=aes128-gcm-seal/8KiB iters=100000 rounds=20 vg_cpu_ns_med=1079.951 vg_cpu_ns_min=1061.702 vg_cpu_ns_max=1120.630 vg_cpu_ns_q1=1071.591 vg_cpu_ns_q3=1094.602 grav_cpu_ns_med=3800.041 grav_cpu_ns_min=3746.019 grav_cpu_ns_max=3840.781 grav_cpu_ns_q1=3777.362 grav_cpu_ns_q3=3814.507 ratio_med=0.285 ratio_min=0.279 ratio_max=0.299 ratio_q1=0.282 ratio_q3=0.288 ratio_wall_med=0.285 vg_wins=20 ratio_clean_med=0.285 vg_MiB_s=7234.1 grav_MiB_s=2055.9
+BENCH_SUMMARY name=aes256-gcm-seal/8KiB iters=100000 rounds=20 vg_cpu_ns_med=1308.989 vg_cpu_ns_min=1276.046 vg_cpu_ns_max=1350.531 vg_cpu_ns_q1=1288.162 vg_cpu_ns_q3=1325.582 grav_cpu_ns_med=7351.947 grav_cpu_ns_min=7285.825 grav_cpu_ns_max=7450.137 grav_cpu_ns_q1=7306.390 grav_cpu_ns_q3=7392.300 ratio_med=0.178 ratio_min=0.174 ratio_max=0.183 ratio_q1=0.176 ratio_q3=0.180 ratio_wall_med=0.178 vg_wins=20 ratio_clean_med=0.178 vg_MiB_s=5968.3 grav_MiB_s=1062.6
+BENCH_SUMMARY name=chacha20poly1305-seal/8KiB iters=100000 rounds=20 vg_cpu_ns_med=4653.084 vg_cpu_ns_min=4617.726 vg_cpu_ns_max=4729.787 vg_cpu_ns_q1=4639.559 vg_cpu_ns_q3=4669.006 grav_cpu_ns_med=11086.425 grav_cpu_ns_min=11025.956 grav_cpu_ns_max=11250.389 grav_cpu_ns_q1=11064.636 grav_cpu_ns_q3=11121.343 ratio_med=0.420 ratio_min=0.413 ratio_max=0.427 ratio_q1=0.419 ratio_q3=0.420 ratio_wall_med=0.420 vg_wins=20 ratio_clean_med=0.420 vg_MiB_s=1679.0 grav_MiB_s=704.7
+BENCH_SUMMARY name=x25519-ecdh iters=6000 rounds=20 vg_cpu_ns_med=21210.594 vg_cpu_ns_min=20892.215 vg_cpu_ns_max=21597.528 vg_cpu_ns_q1=21113.559 vg_cpu_ns_q3=21313.325 grav_cpu_ns_med=19969.066 grav_cpu_ns_min=19574.604 grav_cpu_ns_max=20946.979 grav_cpu_ns_q1=19812.088 grav_cpu_ns_q3=20169.668 ratio_med=1.060 ratio_min=1.013 ratio_max=1.084 ratio_q1=1.045 ratio_q3=1.071 ratio_wall_med=1.061 vg_wins=0 ratio_clean_med=1.060 vg_ops_s=47146 grav_ops_s=50077
+BENCH_SUMMARY name=p256-ecdh iters=5000 rounds=20 vg_cpu_ns_med=35559.379 vg_cpu_ns_min=34991.433 vg_cpu_ns_max=36709.025 vg_cpu_ns_q1=35409.437 vg_cpu_ns_q3=35785.631 grav_cpu_ns_med=51959.687 grav_cpu_ns_min=51460.692 grav_cpu_ns_max=52827.525 grav_cpu_ns_q1=51790.827 grav_cpu_ns_q3=52514.912 ratio_med=0.683 ratio_min=0.667 ratio_max=0.712 ratio_q1=0.676 ratio_q3=0.688 ratio_wall_med=0.683 vg_wins=20 ratio_clean_med=0.683 vg_ops_s=28122 grav_ops_s=19246
+BENCH_SUMMARY name=p384-ecdh iters=2400 rounds=20 vg_cpu_ns_med=89407.335 vg_cpu_ns_min=87248.628 vg_cpu_ns_max=91517.638 vg_cpu_ns_q1=88368.767 vg_cpu_ns_q3=90075.746 grav_cpu_ns_med=156259.783 grav_cpu_ns_min=153803.576 grav_cpu_ns_max=159608.315 grav_cpu_ns_q1=155245.616 grav_cpu_ns_q3=156931.327 ratio_med=0.574 ratio_min=0.557 ratio_max=0.585 ratio_q1=0.565 ratio_q3=0.578 ratio_wall_med=0.574 vg_wins=20 ratio_clean_med=0.574 vg_ops_s=11185 grav_ops_s=6400
+BENCH_SUMMARY name=p256-ecdsa-verify iters=3000 rounds=20 vg_cpu_ns_med=36868.882 vg_cpu_ns_min=36081.958 vg_cpu_ns_max=38206.750 vg_cpu_ns_q1=36585.656 vg_cpu_ns_q3=37312.611 grav_cpu_ns_med=51237.937 grav_cpu_ns_min=50165.403 grav_cpu_ns_max=52942.583 grav_cpu_ns_q1=50424.288 grav_cpu_ns_q3=52165.597 ratio_med=0.721 ratio_min=0.690 ratio_max=0.748 ratio_q1=0.705 ratio_q3=0.732 ratio_wall_med=0.722 vg_wins=20 ratio_clean_med=0.721 vg_ops_s=27123 grav_ops_s=19517
+BENCH_SUMMARY name=p256-ecdsa-sign iters=3000 rounds=20 vg_cpu_ns_med=9973.625 vg_cpu_ns_min=9663.125 vg_cpu_ns_max=10573.167 vg_cpu_ns_q1=9862.698 vg_cpu_ns_q3=10191.357 grav_cpu_ns_med=37153.097 grav_cpu_ns_min=36177.889 grav_cpu_ns_max=38042.014 grav_cpu_ns_q1=36831.170 grav_cpu_ns_q3=37592.143 ratio_med=0.270 ratio_min=0.254 ratio_max=0.280 ratio_q1=0.265 ratio_q3=0.274 ratio_wall_med=0.270 vg_wins=20 ratio_clean_med=0.270 vg_ops_s=100264 grav_ops_s=26916
+BENCH_SUMMARY name=p384-ecdsa-verify iters=1600 rounds=20 vg_cpu_ns_med=94207.903 vg_cpu_ns_min=91656.484 vg_cpu_ns_max=97433.828 vg_cpu_ns_q1=92950.105 vg_cpu_ns_q3=94883.580 grav_cpu_ns_med=271307.473 grav_cpu_ns_min=268761.379 grav_cpu_ns_max=279065.051 grav_cpu_ns_q1=270479.764 grav_cpu_ns_q3=273642.200 ratio_med=0.348 ratio_min=0.334 ratio_max=0.354 ratio_q1=0.341 ratio_q3=0.349 ratio_wall_med=0.348 vg_wins=20 ratio_clean_med=0.348 vg_ops_s=10615 grav_ops_s=3686
+BENCH_SUMMARY name=p384-ecdsa-sign iters=1600 rounds=20 vg_cpu_ns_med=19711.067 vg_cpu_ns_min=19012.448 vg_cpu_ns_max=20474.714 vg_cpu_ns_q1=19347.220 vg_cpu_ns_q3=19977.571 grav_cpu_ns_med=170906.067 grav_cpu_ns_min=167247.811 grav_cpu_ns_max=174025.416 grav_cpu_ns_q1=169483.652 grav_cpu_ns_q3=172045.897 ratio_med=0.116 ratio_min=0.111 ratio_max=0.119 ratio_q1=0.112 ratio_q3=0.117 ratio_wall_med=0.116 vg_wins=20 ratio_clean_med=0.116 vg_ops_s=50733 grav_ops_s=5851
+BENCH_SUMMARY name=ed25519-verify iters=4000 rounds=20 vg_cpu_ns_med=31214.151 vg_cpu_ns_min=30148.916 vg_cpu_ns_max=32069.125 vg_cpu_ns_q1=30847.320 vg_cpu_ns_q3=31527.560 grav_cpu_ns_med=27205.589 grav_cpu_ns_min=26665.354 grav_cpu_ns_max=28825.323 grav_cpu_ns_q1=27088.635 grav_cpu_ns_q3=27672.826 ratio_med=1.143 ratio_min=1.082 ratio_max=1.186 ratio_q1=1.105 ratio_q3=1.161 ratio_wall_med=1.143 vg_wins=0 ratio_clean_med=1.143 vg_ops_s=32037 grav_ops_s=36757
+BENCH_SUMMARY name=ed25519-sign iters=8000 rounds=20 vg_cpu_ns_med=6837.474 vg_cpu_ns_min=6651.823 vg_cpu_ns_max=7211.391 vg_cpu_ns_q1=6767.813 vg_cpu_ns_q3=7004.988 grav_cpu_ns_med=7315.320 grav_cpu_ns_min=7149.417 grav_cpu_ns_max=7561.854 grav_cpu_ns_q1=7231.089 grav_cpu_ns_q3=7399.854 ratio_med=0.936 ratio_min=0.892 ratio_max=1.001 ratio_q1=0.917 ratio_q3=0.954 ratio_wall_med=0.936 vg_wins=19 ratio_clean_med=0.936 vg_ops_s=146253 grav_ops_s=136699
+BENCH_SUMMARY name=rsa2048-pkcs1-sha256-verify iters=5000 rounds=20 vg_cpu_ns_med=11873.658 vg_cpu_ns_min=11363.783 vg_cpu_ns_max=12691.458 vg_cpu_ns_q1=11580.821 vg_cpu_ns_q3=12001.996 grav_cpu_ns_med=24471.496 grav_cpu_ns_min=23852.725 grav_cpu_ns_max=26376.067 grav_cpu_ns_q1=24171.723 grav_cpu_ns_q3=24760.504 ratio_med=0.487 ratio_min=0.439 ratio_max=0.525 ratio_q1=0.468 ratio_q3=0.495 ratio_wall_med=0.487 vg_wins=20 ratio_clean_med=0.487 vg_ops_s=84220 grav_ops_s=40864
+BENCH_SUMMARY name=rsa2048-pss-sha256-verify iters=5000 rounds=20 vg_cpu_ns_med=12747.008 vg_cpu_ns_min=12247.717 vg_cpu_ns_max=13450.417 vg_cpu_ns_q1=12515.998 vg_cpu_ns_q3=13148.271 grav_cpu_ns_med=25258.492 grav_cpu_ns_min=24878.808 grav_cpu_ns_max=25761.466 grav_cpu_ns_q1=25222.687 grav_cpu_ns_q3=25370.189 ratio_med=0.506 ratio_min=0.482 ratio_max=0.533 ratio_q1=0.494 ratio_q3=0.520 ratio_wall_med=0.506 vg_wins=20 ratio_clean_med=0.506 vg_ops_s=78450 grav_ops_s=39591
+BENCH_SUMMARY name=rsa2048-pkcs1-sha256-sign iters=200 rounds=20 vg_cpu_ns_med=499511.357 vg_cpu_ns_min=486946.665 vg_cpu_ns_max=519006.675 vg_cpu_ns_q1=493985.829 vg_cpu_ns_q3=505466.811 grav_cpu_ns_med=916924.162 grav_cpu_ns_min=900188.330 grav_cpu_ns_max=943472.295 grav_cpu_ns_q1=910644.109 grav_cpu_ns_q3=925776.929 ratio_med=0.546 ratio_min=0.525 ratio_max=0.571 ratio_q1=0.533 ratio_q3=0.554 ratio_wall_med=0.546 vg_wins=20 ratio_clean_med=0.546 vg_ops_s=2002 grav_ops_s=1091
+BENCH_HOST load1=1.00 load5=0.73 load15=0.38 max_load1=1.00 contended_rounds=0
+
