@@ -141,13 +141,12 @@ The aarch64 run is native linux/arm64 (Alpine musl container); the x86-64 run is
 
 ## Aeneas spike
 
-`vg-boundary/aeneas/` holds a research spike that translates `ChaCha20Poly1305::decrypt` of the VG wrapper to Lean with Charon and Aeneas and proves it never violates the open call's scalar precondition. It is kept as a direction to extend, is not a gate, and has not been re-run in this branch: it lacks the Lake project and tool pins needed to build. `vg-boundary/aeneas/README.md` says what it shows and the steps to rerun it.
+The Aeneas spike on `ChaCha20Poly1305::decrypt` was removed from `vg-boundary/aeneas/`; the last commit that holds it is `3e33b9829` (added in `efab1696f`), and Aeneas work is parked until it has a memory model.
 
 ## What is not proven
 
 - Behaviour on a CPU that enforces IBT or BTI, and a final binary that carries the GNU property notes (A1); both need a libc built with them.
 - A cold run of the provenance gate through the script on a clean host, and the gate in CI: the workflow's `provenance` job is dispatch only and has not run.
-- The Aeneas spike: it is not built by any gate.
 - Any claim about the verified assembly's own timing on a given microarchitecture; ctgrind covers the Rust glue and the data flow of keys, not the instructions' latencies.
 - The not-checked boundary bullets (hygiene, randomness, caller state): 326 on x86-64 and 311 on aarch64.
 
