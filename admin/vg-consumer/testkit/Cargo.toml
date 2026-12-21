@@ -1,0 +1,13 @@
+[package]
+name = "vg-testkit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# What a test-support crate in a consumer's workspace looks like: it turns on
+# verified-garbage's test-only dispatch controls. Nothing in the consumer's
+# production graph may depend on it, and the gate in admin/vg/features.sh
+# shows what happens when a workspace-wide build unifies its features anyway.
+[dependencies]
+verified-garbage = { version = "=0.1.1", default-features = false, features = ["std", "cpu-features-env"] }
+verified-garbage-cpu = { version = "=0.1.1", features = ["env", "std"] }
