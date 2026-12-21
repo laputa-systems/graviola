@@ -86,7 +86,11 @@ pub(crate) fn chacha20poly1305_open(
     data: &mut [u8],
     tag: &[u8; 16],
 ) -> bool {
-    match call(|| ChaCha20Poly1305::new(key).decrypt_in_place(nonce, aad, data, tag)) {
+    // Whether the tag verified is the output of decryption: public.
+    let opened = crate::low::ct::into_public(call(|| {
+        ChaCha20Poly1305::new(key).decrypt_in_place(nonce, aad, data, tag)
+    }));
+    match opened {
         Ok(()) => true,
         Err(_) => {
             data.fill(0x00);

@@ -126,7 +126,8 @@ impl ChaCha20Poly1305 {
         let mut actual_tag = [0u8; 16];
         self.cipher(nonce, aad, cipher_inout, &mut actual_tag, false);
 
-        if ct_equal(&actual_tag, tag) {
+        // Whether the tag verified is the output of decryption: public.
+        if crate::low::ct::into_public(ct_equal(&actual_tag, tag)) {
             Ok(())
         } else {
             // avoid unauthenticated plaintext leak
@@ -252,6 +253,41 @@ mod tests {
             let wrapped = (0u32.wrapping_sub(first) as usize) * 64;
             assert_eq!(stream[wrapped..wrapped + 64], keystream_block(&key, 0, &nonce));
         }
+    }
+
+    /// Under `admin/vg/ctgrind.sh`, where `decrypt` marks the key secret and
+    /// declassifies only whether the tag verified: it must run clean on a
+    /// valid tag and on a forged one, which exercise both outcomes.
+    #[test]
+    fn decrypt_runs_with_the_key_secret() {
+        let cipher = ChaCha20Poly1305::new([0x5a; 32]);
+        let nonce = [7u8; 12];
+        let aad = b"aad";
+        let plain = *b"attack at dawn!!";
+        let mut sealed = plain;
+        let mut tag = [0u8; 16];
+        cipher.encrypt(&nonce, aad, &mut sealed, &mut tag);
+
+        let mut opened = sealed;
+        cipher.decrypt(&nonce, aad, &mut opened, &tag).unwrap();
+        crate::low::ct::public_slice(&opened);
+        assert_eq!(opened, plain);
+
+        let mut forged = tag;
+        forged[3] ^= 0x40;
+        let mut rejected = sealed;
+        assert_eq!(
+            cipher.decrypt(&nonce, aad, &mut rejected, &forged),
+            Err(Error::DecryptFailed)
+        );
+        assert_eq!(rejected, [0u8; 16]);
+
+        let mut short = sealed;
+        assert_eq!(
+            cipher.decrypt(&nonce, aad, &mut short, &tag[..15]),
+            Err(Error::DecryptFailed)
+        );
+        assert_eq!(short, [0u8; 16]);
     }
 
     /// With `admin/vg/ctgrind.sh`: valgrind must report this branch on the

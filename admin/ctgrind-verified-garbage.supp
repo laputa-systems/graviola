@@ -14,6 +14,17 @@
 #   is not the point at infinity. The peer point is public and was already
 #   validated by PublicKey::from_x962_uncompressed, and on a prime-order
 #   curve d times a valid point is never infinity for d in range.
+#
+# Opening ChaCha20-Poly1305 branches on the tag comparison, and with the key
+# marked secret memcheck reports it twice: inside the assembly (aarch64 and
+# x86-64 each have their own names) and in the wrapper that turns the result
+# into a Result. Whether the tag verified is the output of decryption, which
+# the caller sees, so Graviola declassifies it on its own side
+# (low::ct::into_public in mid::chacha20poly1305 and mid::vg). These
+# suppressions cover the same bit inside verified-garbage. They match by
+# function, so a key-dependent branch elsewhere inside the open assembly
+# would be hidden too: the open path's constant-time behaviour rests on the
+# verified assembly, not on this gate.
 {
    verified-garbage-p384-public-key-ok
    Memcheck:Cond
@@ -25,4 +36,21 @@
    Memcheck:Cond
    fun:*then_some*
    fun:*16verified_garbage2ec4ecdh4p384*6sealed8Exchange8exchange
+}
+{
+   verified-garbage-chacha20poly1305-open-asm-x86-64
+   Memcheck:Cond
+   fun:*vg_chacha20_poly1305_open_body_avx2
+   fun:*vg_chacha20_poly1305_open_avx2
+}
+{
+   verified-garbage-chacha20poly1305-open-asm-aarch64
+   Memcheck:Cond
+   fun:*vg_chacha20_poly1305_open_core_neon
+}
+{
+   verified-garbage-chacha20poly1305-open-wrapper
+   Memcheck:Cond
+   fun:*16verified_garbage4aead16chacha20poly1305*16ChaCha20Poly130516decrypt_in_place
+   fun:*8graviola3mid2vg21chacha20poly1305_open*
 }
