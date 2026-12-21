@@ -16,7 +16,9 @@ use graviola::key_agreement::p384::{PrivateKey, PublicKey};
 use graviola::signing::ecdsa::{P384, SigningKey, VerifyingKey};
 
 /// What the required-feature floor is called in the environment, per
-/// architecture: features Graviola refuses to run without.
+/// architecture: features Graviola refuses to run without in every build.
+/// `adx` is omitted because a build with `VALGRIND_BUG_494162` does not
+/// require it.
 #[cfg(target_arch = "x86_64")]
 const REQUIRED: &[&str] = &["aes", "pclmulqdq", "bmi1", "avx", "avx2"];
 #[cfg(target_arch = "aarch64")]

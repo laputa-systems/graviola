@@ -36,7 +36,7 @@ trap 'cleanup; trap - TERM; kill -TERM $$' TERM
 
 mkdir -p "$work/dl"
 if [ ! -f "$work/dl/$crate.crate" ]; then
-  timeout 300 curl -fsSL -A crate-survey/0.1 -o "$part" \
+  timeout 300 curl -fsSL -A vg-boundary-setup -o "$part" \
     "https://static.crates.io/crates/$name/$crate.crate"
   mv "$part" "$work/dl/$crate.crate"
 fi

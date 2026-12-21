@@ -12,11 +12,11 @@ Run all of it with `admin/vg-qualify`. Each gate below names the script that own
 | A2 CPU controls | `graviola/tests/dispatch_controls.rs`, `admin/vg/dispatch-audit.sh` | One set of knobs means the same on both backends; no unsigned-off instruction is in the binary. |
 | A3 feature unification | `admin/vg/features.sh` | Test-only VG forcing cannot reach a production build. |
 | A4 provenance | `admin/vg/provenance.sh` | Shipped VG assembly equals the pinned Lean emission, byte for byte. |
-| B1 ctgrind | `admin/vg/ctgrind.sh` | ChaCha20-Poly1305 keys are secret under memcheck on both backends; a key-dependent branch is caught. |
+| B1 ctgrind | `admin/vg/ctgrind.sh` | ChaCha20-Poly1305 encrypt and decrypt run with the key secret under memcheck on both backends, with only the tag-verified result declassified; a key-dependent branch is caught. |
 | B2 boundary | `admin/vg/boundary.sh`, `vg-boundary/` | Every dispatcher call in the VG and Graviola test suites meets VG's safety contract. |
 | B3 entry point | `admin/vg-qualify` | One script runs the above plus Wycheproof, differential, zeroization and CPU-state tests. |
 
-`admin/vg-qualify --list` names the gates; `admin/vg-qualify GATE...` runs some. A gate that cannot run on the host exits 77 and is reported SKIP, which fails the run unless named in `VG_QUALIFY_ALLOW_SKIP`.
+`admin/vg-qualify --list` names the gates; `admin/vg-qualify GATE...` runs some. A gate that cannot run on the host exits 77 and is reported SKIP, which fails the run unless named in `VG_QUALIFY_ALLOW_SKIP`. A gate that does not apply exits 78 and is reported N/A, which neither passes nor fails the run. The test gates (Wycheproof, differential, zeroization, CPU state, dispatch controls and ctgrind) also fail when their filter matched no test, so a renamed test cannot turn a gate into a silent pass.
 
 ## A1: landing pads and GNU properties
 
@@ -36,7 +36,7 @@ Results on stock VG 0.1.1:
 | naked functions reached indirectly | 23 | 6 |
 | audit | FAIL | FAIL |
 
-The aarch64 run was on native linux/arm64 (m1-max ctrs engine, Alpine musl image). `admin/vg/landing-pads.sh` is the repair: it inserts `endbr64` or `.inst 0xd503245f` (`bti c`) as the first template line after every `naked_asm!(` in a copy of the crate, checks the count, and checks that removing the inserted lines reproduces the original bytes. The padded build passes (x86-64 109 of 109 and aarch64 51 of 51 pads, none reached indirectly without one). The negative control builds with the protection flag off and the audit must report the dropped property; it does, on both architectures.
+The aarch64 run was on native linux/arm64 (a container engine on an arm64 machine, Alpine musl image). `admin/vg/landing-pads.sh` is the repair: it inserts `endbr64` or `.inst 0xd503245f` (`bti c`) as the first template line after every `naked_asm!(` in a copy of the crate, checks the count, and checks that removing the inserted lines reproduces the original bytes. The padded build passes (x86-64 109 of 109 and aarch64 51 of 51 pads, none reached indirectly without one). The negative control builds with the protection flag off and the audit must report the dropped property; it does, on both architectures.
 
 What the gate does not show, and why:
 
@@ -56,8 +56,11 @@ What the gate does not show, and why:
 | `VG_CPU_FEATURES` | Not read | Read only when a build enables VG's `cpu-features-env` or `env` feature; Graviola then declines VG (see A3) | Feature absent |
 | `__ctgrind` feature | Marks secrets | Marks secrets | Not enabled |
 
+ADX is in the x86-64 floor except in a build with `VALGRIND_BUG_494162` set, which drops it because valgrind does not emulate it. `dispatch_controls.rs` does not force `adx` off for that reason: its `REQUIRED` list covers the features that are required in every build.
+
 Differences that remain, by design or for lack of a VG control:
 
+- `admin/vg/dispatch-audit.sh` reports N/A on aarch64, where the forbidden-mnemonic list is empty, rather than a pass with nothing checked.
 - Optional-feature toggles and DIT cannot steer VG in a production build. VG exposes only its test-only variable, which A3 keeps out. The practical effect is that the optional x86-64 variants VG may select (AVX-512, IFMA, VAES, SHA512) are chosen by VG's detection alone.
 - `admin/vg/forbidden-instructions` lists mnemonics with no timing sign-off: VSHA512RNDS2, VSHA512MSG1, VSHA512MSG2 (x86-64; Intel's DOIT list omits them; VG uses them for SHA-384 and SHA-512). Because VG cannot be told to avoid them, the gate audits the linked binary: with the feature on and only the adopted primitives in use, none of the three is present, and a control build that also uses VG's SHA-384 contains all three (x16, x16, x40 in the run recorded below). The list is empty for aarch64.
 
@@ -84,23 +87,27 @@ The last point is the runtime guard: `mid::vg::enabled()` returns false when `VG
 
 Steps: fetch the pinned commit and toolchain unless present; `lake build` (every proof; about 36 minutes and 24 GB the first time, a no-op afterwards); `Emit.lean --check`; `Emit.lean` into a fresh directory; check each shipped `.crate` sha256 against `Cargo.lock` and its `.cargo_vcs_info.json` sha1 against the pin; compare every regenerated `src/` file with the shipped one; then tamper with one regenerated file and require the comparison to fail.
 
-Result on the build host (Lean cache warm, so `lake build` was a no-op; a cold bootstrap was last run by hand, 36 minutes and 24 GB, and not through this script): 5,548 sources regenerated from the pinned commit match what `Cargo.lock` ships (aarch64 1,021, arm 881, powerpc64le 714, riscv64 704, x86 754, x86-64 1,474), and the tampered file is detected.
+Result on an x86-64 Linux host (Lean cache warm, so `lake build` was a no-op; a cold bootstrap was last run by hand, 36 minutes and 24 GB, and not through this script): 5,548 sources regenerated from the pinned commit match what `Cargo.lock` ships (aarch64 1,021, arm 881, powerpc64le 714, riscv64 704, x86 754, x86-64 1,474), and the tampered file is detected.
 
 Inside `admin/vg-qualify` the gate reports SKIP unless a Lean toolchain is already in place (`VG_PROVENANCE_DIR`) or `VG_PROVENANCE_FETCH=1` allows the download; the pinned toolchain is for x86-64 Linux, so other hosts always skip. The hosted workflow therefore runs it only from a manual dispatch.
 
-`--compare-only` skips the Lean steps for a directory already built. Lean's toolchain is glibc only. On a glibc host (the CI runners) run it as is. On a musl host, set `VG_PROVENANCE_WRAPPER` to a command that runs its arguments in a glibc root (bubblewrap with a Debian glibc root and the toolchain bind-mounted worked on the Alpine build host).
+`--compare-only` skips the Lean steps for a directory already built. Lean's toolchain is glibc only. On a glibc host (the CI runners) run it as is. On a musl host, set `VG_PROVENANCE_WRAPPER` to a command that runs its arguments in a glibc root (bubblewrap with a Debian glibc root and the toolchain bind-mounted worked on an Alpine host).
 
 ## B1: ctgrind
 
-`ChaCha20Poly1305` now marks its key secret on every `encrypt` and `decrypt` (under the `__ctgrind` feature) and declassifies the ciphertext and tag it returns. `admin/vg/ctgrind.sh` runs memcheck over Graviola's constant-time tests:
+`ChaCha20Poly1305` marks its key secret on every `encrypt` and `decrypt` (under the `__ctgrind` feature) and declassifies what the call returns: the ciphertext and tag from `encrypt`, and from `decrypt` the plaintext and the one bit that says whether the tag verified. Everything else that depends on the key stays secret under memcheck. `admin/vg/ctgrind.sh` runs memcheck over Graviola's constant-time tests:
 
-1. P-384 and ChaCha20-Poly1305 on VG (suppressions in `admin/ctgrind-verified-garbage.supp`: the two P-384 result branches only; ChaCha20-Poly1305 needs none);
+1. P-384 and ChaCha20-Poly1305 on VG (suppressions in `admin/ctgrind-verified-garbage.supp`: the two P-384 result branches, and the tag-verified branch of the VG open path, in its assembly and in its Rust wrapper);
 2. ChaCha20-Poly1305 on Graviola's code, built with optimizations because the generic Poly1305's `debug_assert!`s branch on the key in a debug build and do not ship;
 3. the negative control `ctgrind_negative_control_key_dependent_branch`, which branches on a key byte after the library marked it and must make valgrind exit 99.
 
-Results: 0 errors on VG (P-384 and ChaCha20-Poly1305) and 0 on Graviola's ChaCha20-Poly1305, with the negative control exiting 99, on x86-64 (Debian container on the build host) and on native aarch64 (Debian container on m1-max). On aarch64 the VG run suppresses 1,421 reports from the two P-384 contexts above and none from ChaCha20-Poly1305. Before the baseline moved to an optimized build, marking the key secret made memcheck report the generic Poly1305's debug assertions; they are the reason for the build choice, not a finding in shipped code.
+What is covered: `test_vector` seals and opens, and `decrypt_runs_with_the_key_secret` opens a sealed message (the pass path), a forged tag and a short tag (the fail paths) with the key marked secret. The gate requires both tests to have run and ok, and at least one test to pass in each run. Decrypting with the key secret found one real branch: `decrypt_graviola` branched on `ct_equal(&actual_tag, tag)`, a key-derived value. That outcome is the result of decryption, which the caller sees, so it is declassified explicitly with `into_public`; the VG path declassifies the result of its open call the same way. Inside VG the same bit is branched on in the assembly and in its wrapper, where Graviola cannot declassify it, so the suppression file lists those frames. The suppressions match by function, so a key-dependent branch elsewhere in the open assembly would be hidden as well: for decryption on VG the gate covers Graviola's glue, and the assembly's timing rests on its verification.
 
-valgrind needs glibc; without it on PATH the script reruns itself in a `debian` container (docker or the ctrs socket) with the repository mounted read only.
+Not covered: the verified assembly's instructions, as noted under What is not proven, and Graviola's other primitives.
+
+Results: 0 memcheck errors on VG (P-384 and ChaCha20-Poly1305) and on Graviola's ChaCha20-Poly1305, and the negative control exits 99, on x86-64 and on native aarch64. The VG run suppresses 1,425 reports, from 5 contexts on x86-64 and 4 on aarch64 (the two P-384 contexts, and the open path's assembly and wrapper; the wrapper and assembly frames differ by architecture). Before the baseline moved to an optimized build, marking the key secret made memcheck report the generic Poly1305's debug assertions; they are the reason for the build choice, not a finding in shipped code.
+
+valgrind needs glibc; without it on PATH the script reruns itself in a `debian` container (docker or the ctrs socket) with the repository mounted read only. Its logs go to `$VG_QUAL_WORK` (default `.work/tmp/vg-hardening`).
 
 ## B2: boundary checker
 
@@ -122,17 +129,25 @@ The not-checked kinds are claims about what the assembly leaves behind, randomne
 
 The dispatchers VG's suite does not reach are checked only where `vg-boundary/tests` calls them; the call logs are in `.work/vg-boundary/upstream-calls`. The suite does reach each dispatcher Graviola's adopted primitives call: `vg_chacha20_poly1305_seal_auto` and `_open_auto`, `vg_ec_p384_public_key_auto`, `vg_ecdh_p384_auto` and `vg_ecdsa_p384_verify_auto`, with 674, 53, 52, 350 and 52 calls on the x86-64 run.
 
-The aarch64 run is native linux/arm64 (m1-max ctrs engine, Alpine musl container); the x86-64 run is the build host. Neither found a violation. The x86-64 numbers equal #29's (2,433 checked of 2,787), so the classifier changes for aarch64 did not move them: the aarch64 run first classified 110 wrap-around bullets as unchecked because its dispatchers state them without a stack clause, and the generator now checks them (`check::no_wrap`).
+The aarch64 run is native linux/arm64 (Alpine musl container); the x86-64 run is on an x86-64 Linux host. Neither found a violation. The x86-64 numbers equal #29's (2,433 checked of 2,787), so the classifier changes for aarch64 did not move them: the aarch64 run first classified 110 wrap-around bullets as unchecked because its dispatchers state them without a stack clause, and the generator now checks them (`check::no_wrap`).
 
 ## B3: one entry point
 
 `admin/vg-qualify` runs, on the host architecture: wycheproof, differential, zeroization, cpu-state, dispatch-controls, hardening (padded, padded negative, stock must fail), features, dispatch-audit, ctgrind, boundary and provenance. It writes one log per gate under `.work/tmp/vg-hardening` (override with `VG_QUAL_WORK`) and prints one status line per gate. It is POSIX sh over the scripts above and `cargo test`; it adds no framework.
 
+## CI
+
+`.github/workflows/vg-qualify.yml` runs `admin/vg-qualify` on ubuntu-26.04 and ubuntu-26.04-arm for pull requests and pushes to main that touch `graviola/`, `admin/`, `vg-boundary/`, the workspace manifests, the toolchain pin or the workflow. Setup is one command per step (apt, `rustup toolchain install`, `rustup target add` for the runner's musl target). Each run uploads `.work/tmp/vg-hardening`, the per-gate logs, as an artifact. The `provenance` job runs only from a manual dispatch with the `provenance` input.
+
+## Aeneas spike
+
+`vg-boundary/aeneas/` holds a research spike that translates `ChaCha20Poly1305::decrypt` of the VG wrapper to Lean with Charon and Aeneas and proves it never violates the open call's scalar precondition. It is kept as a direction to extend, is not a gate, and has not been re-run in this branch: it lacks the Lake project and tool pins needed to build. `vg-boundary/aeneas/README.md` says what it shows and the steps to rerun it.
+
 ## What is not proven
 
 - Behaviour on a CPU that enforces IBT or BTI, and a final binary that carries the GNU property notes (A1); both need a libc built with them.
 - A cold run of the provenance gate through the script on a clean host, and the gate in CI: the workflow's `provenance` job is dispatch only and has not run.
-- That the hosted CI runners have the tools `vg-qualify.yml` installs; the workflow is judged by its first run.
+- The Aeneas spike: it is not built by any gate.
 - Any claim about the verified assembly's own timing on a given microarchitecture; ctgrind covers the Rust glue and the data flow of keys, not the instructions' latencies.
 - The not-checked boundary bullets (hygiene, randomness, caller state): 326 on x86-64 and 311 on aarch64.
 

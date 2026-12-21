@@ -12,6 +12,7 @@ pub fn is_cpu_supported() -> bool {
 /// sets `VG_CPU_FEATURES`, a test control Graviola does not honour in a
 /// production process: it then runs its own code for those primitives.
 #[cfg(feature = "verified-garbage")]
+#[doc(hidden)]
 pub fn verified_garbage_active() -> bool {
     crate::mid::vg::enabled()
 }
@@ -19,6 +20,7 @@ pub fn verified_garbage_active() -> bool {
 /// Whether this build runs the verified-garbage assembly for P-384 and
 /// ChaCha20-Poly1305: always false, as the `verified-garbage` feature is off.
 #[cfg(not(feature = "verified-garbage"))]
+#[doc(hidden)]
 pub fn verified_garbage_active() -> bool {
     false
 }
