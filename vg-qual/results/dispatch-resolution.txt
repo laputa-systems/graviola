@@ -1,0 +1,49 @@
+Dispatcher resolution from the generated select() functions of verified-garbage-asm-x86_64 0.1.1 and -aarch64 0.1.1.
+zen5 = detected set from BENCH_VG_FEATURES (cross-checked against perf symbols in zen5-dispatch-perf.txt); m1-linux = aes,sha2,sha3,neon,dit,sb (non-Apple target_vendor, so Apple-gated variants are skipped).
+
+### sha256/64KiB, HMAC-SHA256
+  vg_sha256_digest: zen5=vg_sha256_digest_shani | m1-linux=vg_sha256_digest_sha2
+  vg_sha256_update: zen5=vg_sha256_update_shani | m1-linux=vg_sha256_update_sha2
+  vg_sha256_finalize: zen5=vg_sha256_finalize_shani | m1-linux=vg_sha256_finalize_sha2
+  vg_hmac_sha256_init: zen5=vg_hmac_sha256_init_shani | m1-linux=vg_hmac_sha256_init_sha2
+  vg_hmac_sha256_finalize: zen5=vg_hmac_sha256_finalize_shani | m1-linux=vg_hmac_sha256_finalize_sha2
+### sha384/64KiB, HMAC-SHA384
+  vg_sha384_digest: zen5=vg_sha384_digest_avx2 | m1-linux=vg_sha384_digest_sha512
+  vg_sha512_update: zen5=vg_sha512_update_avx2 | m1-linux=vg_sha512_update_sha512
+  vg_sha384_finalize: zen5=vg_sha384_finalize_avx2 | m1-linux=vg_sha384_finalize_sha512
+  vg_hmac_sha384_init: zen5=vg_hmac_sha384_init_avx512 | m1-linux=vg_hmac_sha384_init_sha512
+  vg_hmac_sha384_finalize: zen5=vg_hmac_sha384_finalize_avx2 | m1-linux=vg_hmac_sha384_finalize_sha512
+### AES-GCM seal
+  vg_aes_gcm_prepare: zen5=vg_aes_gcm_prepare_vpclmul_avx512 | m1-linux=vg_aes_gcm_prepare_aes
+  vg_aes_gcm_seal_contiguous_prepared: zen5=vg_aes_gcm_seal_contiguous_prepared_vaes_vpclmul_avx512 | m1-linux=vg_aes_gcm_seal_contiguous_prepared_aes_sha3
+  vg_aes_gcm_seal_contiguous: zen5=(no dispatcher) | m1-linux=(no dispatcher)
+  vg_aes_gcm_seal_contiguous_bitsliced: zen5=(no dispatcher) | m1-linux=(no dispatcher)
+  vg_aes_gcm_bitslice: zen5=(no dispatcher) | m1-linux=(no dispatcher)
+### ChaCha20-Poly1305 seal
+  vg_chacha20_poly1305_seal: zen5=vg_chacha20_poly1305_seal_ifma | m1-linux=vg_chacha20_poly1305_seal_neon
+  vg_chacha20_poly1305_seal_gather: zen5=vg_chacha20_poly1305_seal_gather_ifma | m1-linux=vg_chacha20_poly1305_seal_gather_neon
+  vg_poly1305_update: zen5=vg_poly1305_update_ifma | m1-linux=vg_poly1305_update (base)
+### X25519
+  vg_x25519_exchange: zen5=vg_x25519_exchange_ifma | m1-linux=vg_x25519_exchange (base only; no feature variants)
+  vg_x25519_base: zen5=vg_x25519_base_ifma | m1-linux=vg_x25519_base (base only; no feature variants)
+### P-256 ECDH
+  vg_ecdh_p256: zen5=vg_ecdh_p256_ifma | m1-linux=vg_ecdh_p256 (base only; no feature variants)
+  vg_ec_p256_public_key: zen5=vg_ec_p256_public_key_adx | m1-linux=vg_ec_p256_public_key (base only; no feature variants)
+### P-384 ECDH
+  vg_ecdh_p384: zen5=vg_ecdh_p384_ifma | m1-linux=vg_ecdh_p384 (base only; no feature variants)
+  vg_ec_p384_public_key: zen5=vg_ec_p384_public_key_ifma | m1-linux=vg_ec_p384_public_key (base only; no feature variants)
+### P-256 ECDSA
+  vg_ecdsa_p256_sign: zen5=vg_ecdsa_p256_sign_adx | m1-linux=vg_ecdsa_p256_sign (base only; no feature variants)
+  vg_ecdsa_p256_verify: zen5=vg_ecdsa_p256_verify_ifma | m1-linux=vg_ecdsa_p256_verify (base only; no feature variants)
+### P-384 ECDSA
+  vg_ecdsa_p384_sign: zen5=vg_ecdsa_p384_sign_ifma | m1-linux=vg_ecdsa_p384_sign (base only; no feature variants)
+  vg_ecdsa_p384_verify: zen5=vg_ecdsa_p384_verify_ifma | m1-linux=vg_ecdsa_p384_verify (base only; no feature variants)
+### Ed25519
+  vg_ed25519_sign_expanded: zen5=vg_ed25519_sign_expanded_avx2_ifma | m1-linux=vg_ed25519_sign_expanded_sha512
+  vg_ed25519_verify: zen5=vg_ed25519_verify_avx2_ifma | m1-linux=vg_ed25519_verify_sha512
+  vg_ed25519_key_pair: zen5=vg_ed25519_key_pair_avx2_ifma | m1-linux=vg_ed25519_key_pair_sha512
+### RSA-2048
+  vg_rsa_pkcs1_verify_precomputed: zen5=vg_rsa_pkcs1_verify_precomputed_ifma | m1-linux=vg_rsa_pkcs1_verify_precomputed (base only; no feature variants)
+  vg_rsa_pss_verify_precomputed: zen5=vg_rsa_pss_verify_precomputed_rsa_ifma | m1-linux=vg_rsa_pss_verify_precomputed (base only; no feature variants)
+  vg_rsa_pkcs1_sign_precomputed: zen5=vg_rsa_pkcs1_sign_precomputed_ifma512 | m1-linux=vg_rsa_pkcs1_sign_precomputed (base only; no feature variants)
+  vg_rsa_public_precompute: zen5=vg_rsa_public_precompute_adx | m1-linux=vg_rsa_public_precompute (base only; no feature variants)

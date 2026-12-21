@@ -1,0 +1,44 @@
+running 1 test
+TLS_MATRIX rows=32
+test cross_provider_matrix ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+running 13 tests
+WYCHEPROOF hmac_sha256_test.json pass=174 fail=0
+test hmac_sha256 ... ok
+WYCHEPROOF hmac_sha384_test.json pass=174 fail=0
+test hmac_sha384 ... ok
+WYCHEPROOF ed25519 pass=210 acceptable_accepted=29 acceptable_rejected=0 fail=0
+test ed25519 ... ok
+test sha2_fips_kat ... ok
+WYCHEPROOF rsa_pss_sha256 pass=108 fail=0
+test rsa_pss_sha256 ... ok
+WYCHEPROOF rsa_pkcs1_sha256 pass=259 fail=0
+WYCHEPROOF chacha20_poly1305 pass=316 skipped=0 fail=0
+WYCHEPROOF aes_gcm pass=316 skipped=0 fail=0
+test rsa_pkcs1_sha256 ... ok
+test chacha20_poly1305 ... ok
+test aes_gcm ... ok
+WYCHEPROOF ecdsa_secp256r1_sha256_test.json pass=484 fail=0
+test ecdsa_p256 ... ok
+WYCHEPROOF ecdh_secp256r1_test.json pass=612 acceptable_accepted=0 acceptable_rejected=230 fail=0
+test ecdh_p256 ... ok
+WYCHEPROOF x25519 pass=518 acceptable_accepted=223 acceptable_rejected=31 fail=0
+test x25519 ... ok
+WYCHEPROOF ecdsa_secp384r1_sha384_test.json pass=504 fail=0
+test ecdsa_p384 ... ok
+WYCHEPROOF ecdh_secp384r1_test.json pass=1047 acceptable_accepted=0 acceptable_rejected=230 fail=0
+test ecdh_p384 ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+Linux 7.3.7 aarch64
+Linux version 7.3.7 (root@83a9764cd632) (clang version 23.1.5, LLD 23.1.5) #1 SMP PREEMPT Fri Dec 18 19:09:11 UTC 2026
+3489320 /work/target/release/graviola-client
+3316816 /work/target/release/graviola-server
+4558952 /work/target/release/vg-client
+3381152 /work/target/release/vg-qual-bench
+4387840 /work/target/release/vg-server
+vg-client 0 0 EXEC
+vg-server 0 0 EXEC
+graviola-client 0 0 EXEC
+graviola-server 0 0 EXEC
+/work/target/release/vg-client: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
