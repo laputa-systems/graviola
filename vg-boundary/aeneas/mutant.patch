@@ -1,0 +1,12 @@
+--- a/src/aead/chacha20poly1305.rs
++++ b/src/aead/chacha20poly1305.rs
+@@ -234,9 +234,6 @@
+     ) -> Result<(), Error> {
+         crate::dit::enter!(dit);
+         check_len(ciphertext.len())?;
+-        if out.len() != ciphertext.len() {
+-            return Err(Error::InvalidOutputLength);
+-        }
+         // SAFETY: as in `decrypt_in_place`, with `ciphertext` valid for
+         // reads of `ciphertext.len()` bytes, at most `P_MAX` (`check_len`),
+         // and `out` for writes of `out.len()`, which is `ciphertext.len()`:
