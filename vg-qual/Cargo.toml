@@ -9,7 +9,7 @@ description = "Qualification harness for verified-garbage / rustls-verified-garb
 
 [features]
 default = []
-vg = ["dep:verified-garbage", "dep:rustls-verified-garbage"]
+vg = ["dep:verified-garbage", "dep:rustls-verified-garbage", "dep:verified-garbage-cpu"]
 graviola = ["dep:graviola"]
 vg-cpu-env = ["vg", "verified-garbage/cpu-features-env"]
 
@@ -20,6 +20,8 @@ rustls = { version = "=0.24.0-dev.3", default-features = false, features = ["std
 rustls-pki-types = { version = "1.16", features = ["alloc"] }
 rustls-verified-garbage = { version = "=0.1.1", optional = true }
 verified-garbage = { version = "=0.1.1", optional = true }
+verified-garbage-cpu = { version = "=0.1.1", optional = true }
+libc = "0.2"
 
 [dev-dependencies]
 hex = { version = "0.4", features = ["serde"] }

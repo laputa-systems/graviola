@@ -51,23 +51,129 @@ fn loadavg() -> (f64, f64, f64) {
     (p(&mut it), p(&mut it), p(&mut it))
 }
 
-fn median(xs: &mut [f64]) -> f64 {
-    xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = xs.len();
-    if n % 2 == 1 {
-        xs[n / 2]
+#[derive(Clone, Copy)]
+struct Timing {
+    wall_ns: f64,
+    cpu_ns: f64,
+}
+
+fn thread_cpu_ns() -> f64 {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `ts` is a valid, writable `timespec`.
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut ts) };
+    if rc == 0 {
+        ts.tv_sec as f64 * 1e9 + ts.tv_nsec as f64
     } else {
-        (xs[n / 2 - 1] + xs[n / 2]) / 2.0
+        f64::NAN
     }
 }
 
-fn time_op(f: &mut dyn FnMut(), iters: u64) -> f64 {
+fn time_op(f: &mut dyn FnMut(), iters: u64) -> Timing {
+    let cpu0 = thread_cpu_ns();
     let start = Instant::now();
     for _ in 0..iters {
         f();
     }
-    let ns = start.elapsed().as_nanos() as f64;
-    ns / iters as f64
+    let wall = start.elapsed().as_nanos() as f64;
+    let cpu1 = thread_cpu_ns();
+    Timing {
+        wall_ns: wall / iters as f64,
+        cpu_ns: (cpu1 - cpu0) / iters as f64,
+    }
+}
+
+struct Stat {
+    med: f64,
+    min: f64,
+    max: f64,
+    q1: f64,
+    q3: f64,
+}
+
+fn quantile(sorted: &[f64], q: f64) -> f64 {
+    let pos = q * (sorted.len() - 1) as f64;
+    let lo = pos.floor() as usize;
+    let hi = pos.ceil() as usize;
+    sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo as f64)
+}
+
+fn stat(xs: &[f64]) -> Stat {
+    let mut v = xs.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    Stat {
+        med: quantile(&v, 0.5),
+        min: v[0],
+        max: v[v.len() - 1],
+        q1: quantile(&v, 0.25),
+        q3: quantile(&v, 0.75),
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct CpuTime {
+    busy: u64,
+    total: u64,
+}
+
+fn parse_cpu_line(line: &str) -> Option<(Option<usize>, CpuTime)> {
+    let mut it = line.split_whitespace();
+    let name = it.next()?;
+    let id = name.strip_prefix("cpu")?;
+    let id = if id.is_empty() {
+        None
+    } else {
+        Some(id.parse().ok()?)
+    };
+    let v: Vec<u64> = it.take(8).filter_map(|s| s.parse().ok()).collect();
+    if v.len() < 8 {
+        return None;
+    }
+    let total: u64 = v.iter().sum();
+    let busy = total - v[3] - v[4];
+    Some((id, CpuTime { busy, total }))
+}
+
+fn read_proc_stat() -> (CpuTime, Vec<(usize, CpuTime)>) {
+    let text = std::fs::read_to_string("/proc/stat").unwrap_or_default();
+    let mut all = CpuTime::default();
+    let mut cpus = Vec::new();
+    for line in text.lines() {
+        match parse_cpu_line(line) {
+            Some((None, t)) => all = t,
+            Some((Some(i), t)) => cpus.push((i, t)),
+            None => {}
+        }
+    }
+    (all, cpus)
+}
+
+fn busy_fraction(a: CpuTime, b: CpuTime) -> f64 {
+    let total = b.total.saturating_sub(a.total);
+    if total == 0 {
+        return f64::NAN;
+    }
+    b.busy.saturating_sub(a.busy) as f64 / total as f64
+}
+
+fn env_cpu_list(name: &str) -> Vec<usize> {
+    std::env::var(name)
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|s| s.trim().parse().ok())
+        .collect()
+}
+
+fn freq_khz(cpu: usize) -> Option<u64> {
+    std::fs::read_to_string(format!(
+        "/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq"
+    ))
+    .ok()?
+    .trim()
+    .parse()
+    .ok()
 }
 
 fn sha256_bench() -> Bench {
@@ -653,12 +759,73 @@ fn rsa_benches() -> [Bench; 3] {
     [verify_pkcs1, verify_pss, sign_pkcs1]
 }
 
+fn cpuinfo_line(keys: &[&str]) -> String {
+    let text = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            if keys.contains(&k.trim()) {
+                return v.trim().to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+#[cfg(target_arch = "aarch64")]
+fn dit_probe() -> String {
+    if verified_garbage_cpu::detect::dit().is_none() {
+        return "unavailable (no FEAT_DIT)".to_string();
+    }
+    let (before, after, restored): (u64, u64, u64);
+    // SAFETY: FEAT_DIT is present, so the PSTATE.DIT register (S3_3_C4_C2_5)
+    // is readable and writable at EL0. The block restores the value it read.
+    unsafe {
+        core::arch::asm!(
+            "mrs {before}, S3_3_C4_C2_5",
+            "msr S3_3_C4_C2_5, {one}",
+            "isb",
+            "mrs {after}, S3_3_C4_C2_5",
+            "msr S3_3_C4_C2_5, {before}",
+            "isb",
+            "mrs {restored}, S3_3_C4_C2_5",
+            before = out(reg) before,
+            after = out(reg) after,
+            restored = out(reg) restored,
+            one = in(reg) 1u64 << 24,
+            options(nomem, nostack)
+        );
+    }
+    format!(
+        "dit_bit_before={} dit_bit_after_set={} dit_bit_restored={}",
+        (before >> 24) & 1,
+        (after >> 24) & 1,
+        (restored >> 24) & 1
+    )
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn dit_probe() -> String {
+    "not applicable (not AArch64)".to_string()
+}
+
 fn main() {
     let rounds: usize = std::env::var("VG_QUAL_BENCH_ROUNDS")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(5)
         .max(1);
+    let contended_load: f64 = std::env::var("VG_QUAL_CONTENDED_LOAD1")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4.0);
+    let monitor = env_cpu_list("VG_QUAL_MONITOR_CPUS");
+    let freq_cpu = env_cpu_list("VG_QUAL_FREQ_CPU").first().copied();
+
+    let pad: usize = std::env::var("VG_QUAL_BENCH_PAD")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    Box::leak(vec![0u8; pad].into_boxed_slice());
 
     let mut benches: Vec<Bench> = Vec::new();
     benches.push(sha256_bench());
@@ -678,7 +845,7 @@ fn main() {
 
     let (l1, l5, l15) = loadavg();
     println!(
-        "BENCH_CONFIG arch={} os={} rounds={} vg_cpu_features_env={:?} vg_cpu_env_feature={} loadavg_start={:.2}/{:.2}/{:.2}",
+        "BENCH_CONFIG arch={} os={} rounds={} contended_load1={contended_load} vg_cpu_features_env={:?} vg_cpu_env_feature={} loadavg_start={:.2}/{:.2}/{:.2}",
         std::env::consts::ARCH,
         std::env::consts::OS,
         rounds,
@@ -688,6 +855,44 @@ fn main() {
         l5,
         l15
     );
+    println!(
+        "BENCH_CPU model={:?} features={:?}",
+        cpuinfo_line(&["model name", "Model name", "Hardware", "CPU part"]),
+        cpuinfo_line(&["flags", "Features"])
+    );
+    {
+        let detected = verified_garbage_cpu::detected();
+        let names: Vec<&str> = verified_garbage_cpu::detect::NAMES
+            .iter()
+            .filter(|(_, bit)| detected.0 & bit != 0)
+            .map(|(n, _)| *n)
+            .collect();
+        let compiled: Vec<&str> = verified_garbage_cpu::detect::NAMES
+            .iter()
+            .filter(|(_, bit)| verified_garbage_cpu::COMPILED.0 & bit != 0)
+            .map(|(n, _)| *n)
+            .collect();
+        println!(
+            "BENCH_VG_FEATURES detected_bits={:#x} detected={} compiled={}",
+            detected.0,
+            names.join(","),
+            compiled.join(",")
+        );
+    }
+    println!("BENCH_DIT {}", dit_probe());
+    println!(
+        "BENCH_PIN monitor_cpus={monitor:?} freq_cpu={freq_cpu:?} governor={:?}",
+        freq_cpu.and_then(|c| std::fs::read_to_string(format!(
+            "/sys/devices/system/cpu/cpu{c}/cpufreq/scaling_governor"
+        ))
+        .ok())
+        .map(|s| s.trim().to_string())
+    );
+
+    if let Ok(only) = std::env::var("VG_QUAL_BENCH_ONLY") {
+        let wanted: Vec<&str> = only.split(',').collect();
+        benches.retain(|b| wanted.iter().any(|w| b.name.contains(w)));
+    }
 
     // Warm up lazy dispatch/CPU detection and any first-use state.
     for b in &mut benches {
@@ -695,12 +900,16 @@ fn main() {
         (b.grav)();
     }
 
-    let mut vg_ns: Vec<Vec<f64>> = vec![Vec::new(); benches.len()];
-    let mut grav_ns: Vec<Vec<f64>> = vec![Vec::new(); benches.len()];
+    let n = benches.len();
+    let mut vg_t: Vec<Vec<Timing>> = vec![Vec::new(); n];
+    let mut grav_t: Vec<Vec<Timing>> = vec![Vec::new(); n];
+    let mut contended: Vec<bool> = Vec::new();
     let mut max_load1 = 0.0f64;
 
     for round in 0..rounds {
         let (start1, start5, start15) = loadavg();
+        let (all0, cpus0) = read_proc_stat();
+        let round_start = Instant::now();
         let mut round_max = start1;
         for (i, b) in benches.iter_mut().enumerate() {
             let (v, g, order) = if round % 2 == 0 {
@@ -712,67 +921,74 @@ fn main() {
                 let v = time_op(&mut *b.vg, b.iters);
                 (v, g, "grav,vg")
             };
-            vg_ns[i].push(v);
-            grav_ns[i].push(g);
+            vg_t[i].push(v);
+            grav_t[i].push(g);
             let (end1, _, _) = loadavg();
             round_max = round_max.max(end1);
             println!(
-                "BENCH_ROUND round={round} load1_start={start1:.2} load1_end={end1:.2} busy_host={} order={order} bench={} vg_ns={v:.3} grav_ns={g:.3}",
-                end1 > 8.0 || start1 > 8.0,
-                b.name
+                "BENCH_ROUND round={round} order={order} bench={} vg_cpu_ns={:.3} grav_cpu_ns={:.3} vg_wall_ns={:.3} grav_wall_ns={:.3}",
+                b.name, v.cpu_ns, g.cpu_ns, v.wall_ns, g.wall_ns
             );
         }
         let (end1, end5, end15) = loadavg();
+        let (all1, cpus1) = read_proc_stat();
+        let elapsed = round_start.elapsed().as_secs_f64();
+        let is_contended = start1 > contended_load || end1 > contended_load || round_max > contended_load;
+        contended.push(is_contended);
+        let host_busy_cores = busy_fraction(all0, all1) * cpus1.len() as f64;
+        let mon: Vec<String> = monitor
+            .iter()
+            .filter_map(|c| {
+                let a = cpus0.iter().find(|(i, _)| i == c)?.1;
+                let b = cpus1.iter().find(|(i, _)| i == c)?.1;
+                Some(format!("cpu{c}:{:.3}", busy_fraction(a, b)))
+            })
+            .collect();
+        let freq = freq_cpu.and_then(freq_khz);
         println!(
-            "BENCH_ROUND_END round={round} load1={end1:.2} load5={end5:.2} load15={end15:.2} round_load1_max={round_max:.2} busy_host={}",
-            end1 > 8.0 || start1 > 8.0 || round_max > 8.0
+            "BENCH_ROUNDINFO round={round} secs={elapsed:.1} load1_start={start1:.2} load1_end={end1:.2} load1_max={round_max:.2} load5={end5:.2} load15={end15:.2} contended={is_contended} host_busy_cores={host_busy_cores:.2} mon={} freq_khz={}",
+            if mon.is_empty() { "-".to_string() } else { mon.join(",") },
+            freq.map_or("-".to_string(), |f| f.to_string())
         );
+        let _ = (start5, start15);
         max_load1 = max_load1.max(start1).max(end1).max(round_max);
-        println!(
-            "BENCH_ROUND_START round={round} load1={start1:.2} load5={start5:.2} load15={start15:.2}"
-        );
     }
 
+    let clean: Vec<usize> = (0..rounds).filter(|r| !contended[*r]).collect();
+    println!(
+        "BENCH_RUN rounds={rounds} clean_rounds={} contended_rounds={}",
+        clean.len(),
+        rounds - clean.len()
+    );
     for (i, b) in benches.iter().enumerate() {
-        let mut vs = vg_ns[i].clone();
-        let mut gs = grav_ns[i].clone();
-        let v = median(&mut vs);
-        let g = median(&mut gs);
-        if b.bytes > 0 {
-            let mib = b.bytes as f64 * 1e9 / (1024.0 * 1024.0);
-            println!(
-                "BENCH_SUMMARY name={} bytes={} iters={} rounds={} busy_host={} load1_max={:.2} vg_ns={:.3} grav_ns={:.3} ratio_vg_over_grav={:.3} vg_MiB_s={:.1} grav_MiB_s={:.1}",
-                b.name,
-                b.bytes,
-                b.iters,
-                rounds,
-                max_load1 > 8.0,
-                max_load1,
-                v,
-                g,
-                v / g,
-                mib / v,
-                mib / g
-            );
+        let vcpu: Vec<f64> = vg_t[i].iter().map(|t| t.cpu_ns).collect();
+        let gcpu: Vec<f64> = grav_t[i].iter().map(|t| t.cpu_ns).collect();
+        let vwall: Vec<f64> = vg_t[i].iter().map(|t| t.wall_ns).collect();
+        let gwall: Vec<f64> = grav_t[i].iter().map(|t| t.wall_ns).collect();
+        let ratio: Vec<f64> = vcpu.iter().zip(&gcpu).map(|(v, g)| v / g).collect();
+        let ratio_wall: Vec<f64> = vwall.iter().zip(&gwall).map(|(v, g)| v / g).collect();
+        let (sv, sg, sr, srw) = (stat(&vcpu), stat(&gcpu), stat(&ratio), stat(&ratio_wall));
+        let vg_wins = ratio.iter().filter(|r| **r < 1.0).count();
+        let clean_ratio: Vec<f64> = clean.iter().map(|r| ratio[*r]).collect();
+        let clean_med = if clean_ratio.is_empty() {
+            "-".to_string()
         } else {
-            println!(
-                "BENCH_SUMMARY name={} bytes=0 iters={} rounds={} busy_host={} load1_max={:.2} vg_ns={:.3} grav_ns={:.3} ratio_vg_over_grav={:.3} vg_ops_s={:.0} grav_ops_s={:.0}",
-                b.name,
-                b.iters,
-                rounds,
-                max_load1 > 8.0,
-                max_load1,
-                v,
-                g,
-                v / g,
-                1e9 / v,
-                1e9 / g
-            );
-        }
+            format!("{:.3}", stat(&clean_ratio).med)
+        };
+        let unit = if b.bytes > 0 {
+            let mib = b.bytes as f64 * 1e9 / (1024.0 * 1024.0);
+            format!("vg_MiB_s={:.1} grav_MiB_s={:.1}", mib / sv.med, mib / sg.med)
+        } else {
+            format!("vg_ops_s={:.0} grav_ops_s={:.0}", 1e9 / sv.med, 1e9 / sg.med)
+        };
+        println!(
+            "BENCH_SUMMARY name={} iters={} rounds={rounds} vg_cpu_ns_med={:.3} vg_cpu_ns_min={:.3} vg_cpu_ns_max={:.3} vg_cpu_ns_q1={:.3} vg_cpu_ns_q3={:.3} grav_cpu_ns_med={:.3} grav_cpu_ns_min={:.3} grav_cpu_ns_max={:.3} grav_cpu_ns_q1={:.3} grav_cpu_ns_q3={:.3} ratio_med={:.3} ratio_min={:.3} ratio_max={:.3} ratio_q1={:.3} ratio_q3={:.3} ratio_wall_med={:.3} vg_wins={vg_wins} ratio_clean_med={clean_med} {unit}",
+            b.name, b.iters, sv.med, sv.min, sv.max, sv.q1, sv.q3, sg.med, sg.min, sg.max, sg.q1, sg.q3, sr.med, sr.min, sr.max, sr.q1, sr.q3, srw.med
+        );
     }
     let (end1, end5, end15) = loadavg();
     println!(
-        "BENCH_HOST load1={end1:.2} load5={end5:.2} load15={end15:.2} max_load1={max_load1:.2} busy_host={}",
-        max_load1 > 8.0
+        "BENCH_HOST load1={end1:.2} load5={end5:.2} load15={end15:.2} max_load1={max_load1:.2} contended_rounds={}",
+        rounds - clean.len()
     );
 }
