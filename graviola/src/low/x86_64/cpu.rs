@@ -291,7 +291,7 @@ pub(crate) fn is_cpu_supported() -> bool {
         && have_cpu_feature!("pclmulqdq")
         && have_cpu_feature!("bmi1")
         && (have_cpu_feature!("adx") || option_env!("VALGRIND_BUG_494162").is_some())
-        && is_x86_feature_detected!("avx")
+        && have_cpu_feature!("avx")
         && have_cpu_feature!("avx2")
 }
 
