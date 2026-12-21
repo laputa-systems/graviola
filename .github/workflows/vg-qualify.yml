@@ -58,4 +58,6 @@ jobs:
       - name: setup
         run: admin/vg/ci-setup.py zstd
       - name: provenance
+        env:
+          VG_PROVENANCE_FETCH: "1"
         run: admin/vg-qualify provenance

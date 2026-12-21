@@ -15,6 +15,9 @@
 # VG_QUALIFY_ALLOW_SKIP. Environment:
 #   VG_QUAL_WORK         scratch directory (default .work/tmp/vg-hardening)
 #   VG_QUALIFY_ALLOW_SKIP  space-separated gates whose SKIP is acceptable
+#   VG_PROVENANCE_FETCH  1 lets the provenance gate download the pinned Lean
+#                        toolchain (x86-64 hosts only) and build every proof;
+#                        without it the gate runs only where one is in place
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -80,7 +83,10 @@ gate_boundary() {
     sh "$here/vg/boundary.sh"
 }
 gate_provenance() {
-    [ -x "${VG_PROVENANCE_DIR:-$root/.work/tmp/vg-provenance}/lean/bin/lake" ] || command -v zstd >/dev/null 2>&1 || return 77
+    if [ ! -x "${VG_PROVENANCE_DIR:-$root/.work/tmp/vg-provenance}/lean/bin/lake" ]; then
+        [ "${VG_PROVENANCE_FETCH:-0}" = 1 ] || return 77
+        [ "$(uname -m)" = x86_64 ] || return 77
+    fi
     sh "$here/vg/provenance.sh"
 }
 

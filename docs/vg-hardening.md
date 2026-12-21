@@ -86,6 +86,8 @@ Steps: fetch the pinned commit and toolchain unless present; `lake build` (every
 
 Result on the build host (Lean cache warm, so `lake build` was a no-op; a cold bootstrap was last run by hand, 36 minutes and 24 GB, and not through this script): 5,548 sources regenerated from the pinned commit match what `Cargo.lock` ships (aarch64 1,021, arm 881, powerpc64le 714, riscv64 704, x86 754, x86-64 1,474), and the tampered file is detected.
 
+Inside `admin/vg-qualify` the gate reports SKIP unless a Lean toolchain is already in place (`VG_PROVENANCE_DIR`) or `VG_PROVENANCE_FETCH=1` allows the download; the pinned toolchain is for x86-64 Linux, so other hosts always skip. The hosted workflow therefore runs it only from a manual dispatch.
+
 `--compare-only` skips the Lean steps for a directory already built. Lean's toolchain is glibc only. On a glibc host (the CI runners) run it as is. On a musl host, set `VG_PROVENANCE_WRAPPER` to a command that runs its arguments in a glibc root (bubblewrap with a Debian glibc root and the toolchain bind-mounted worked on the Alpine build host).
 
 ## B1: ctgrind
