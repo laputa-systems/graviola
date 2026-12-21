@@ -22,7 +22,6 @@ p256 = { version = "0.14", features = ["ecdh", "getrandom"] }
 p384 = { version = "0.14", features = ["ecdh", "getrandom"] }
 proptest = "1.5.0"
 ring = "0.17"
-rsa = { version = "=0.10.0-rc.19", features = ["sha2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -30,13 +29,13 @@ sha3 = "0.12.0"
 shake = "0.1.0"
 x25519-dalek = { version = "3", features = ["getrandom"] }
 
-[target.'cfg(target_family = "unix")'.dev-dependencies]
-foreign-types = "0.3"
-openssl = "0.10"
-openssl-sys = "0.9"
+[target.'cfg(target_family = "unix")'.dependencies]
+foreign-types = { version = "0.3", optional = true }
+openssl = { version = "0.10", optional = true }
+openssl-sys = { version = "0.9", optional = true }
 
 [features]
-__bench_openssl = []
+__bench_openssl = ["dep:foreign-types", "dep:openssl", "dep:openssl-sys"]
 __bench_codspeed = ["dep:codspeed-criterion-compat"]
 
 [[bench]]
