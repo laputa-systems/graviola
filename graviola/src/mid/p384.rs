@@ -154,7 +154,10 @@ impl PrivateKey {
         let mut d = self.scalar.as_bytes();
         let result = super::vg::p384_diffie_hellman(&d, &peer.as_bytes_uncompressed());
         low::zeroise(&mut d);
-        result.map(SharedSecret).ok_or(Error::NotOnCurve)
+        match result {
+            Some(x) if is_x_coordinate(&x) => Ok(SharedSecret(x)),
+            _ => Err(Error::NotOnCurve),
+        }
     }
 
     #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
@@ -183,9 +186,13 @@ impl PrivateKey {
         let mut d = self.scalar.as_bytes();
         let point = super::vg::p384_public_key(&d);
         low::zeroise(&mut d);
-        match point {
+        let point = match point {
             Some(point) => low::ct::into_public(point),
             None => panic!("internal fault"),
+        };
+        match AffineMontPoint::from_x962_uncompressed(&point) {
+            Ok(_) => point,
+            Err(_) => panic!("internal fault"),
         }
     }
 
@@ -216,6 +223,16 @@ impl PrivateKey {
             scalar: low::ct::into_secret(scalar),
         })
     }
+}
+
+/// Whether `x`, big-endian, is the x coordinate of a curve point: the check
+/// of a shared secret that is only an x coordinate, where Graviola's own
+/// path checks the whole point is on the curve.
+#[cfg(feature = "verified-garbage")]
+fn is_x_coordinate(x: &[u8; FieldElement::BYTES]) -> bool {
+    let x = FieldElement(util::big_endian_slice_to_u64x6(x).unwrap());
+    let x_mont = x.as_mont();
+    x_mont.demont().public_eq(&x) && x_mont.curve_rhs().is_square()
 }
 
 impl fmt::Debug for PrivateKey {
@@ -375,12 +392,7 @@ impl AffineMontPoint {
         // all in GF(p)
         //
 
-        let x = self.x();
-        let rhs = x.mont_sqr(); // x ^ 2
-        let rhs = rhs.add(&CURVE_A_MONT); // x ^ 2 + a
-        let rhs = rhs.mont_mul(&x); // (x ^ 2 + a) * x   equiv  x ^ 3 + ax
-        let rhs = rhs.add(&CURVE_B_MONT);
-
+        let rhs = self.x().curve_rhs();
         let lhs = self.y().mont_sqr();
 
         lhs.public_eq(&rhs)
@@ -666,6 +678,51 @@ struct FieldElement([u64; 6]);
 
 impl FieldElement {
     const BYTES: usize = 48;
+
+    /// `x ^ 3 + ax + b`, for `self` = `x`.
+    fn curve_rhs(&self) -> Self {
+        let rhs = self.mont_sqr(); // x ^ 2
+        let rhs = rhs.add(&CURVE_A_MONT); // x ^ 2 + a
+        let rhs = rhs.mont_mul(self); // (x ^ 2 + a) * x   equiv  x ^ 3 + ax
+        rhs.add(&CURVE_B_MONT)
+    }
+
+    /// Whether `self` is a square mod p.  p is 3 mod 4, so then
+    /// `self ^ ((p + 1) / 4)` is a square root of it.
+    #[cfg(feature = "verified-garbage")]
+    fn is_square(&self) -> bool {
+        self.pow_p_plus_1_over_4().mont_sqr().public_eq(self)
+    }
+
+    /// `self ^ ((p + 1) / 4)`, where
+    /// `(p + 1) / 4 = 2^127 (2^255 - 1) + 2^94 (2^32 - 1) + 2^30`.
+    #[cfg(feature = "verified-garbage")]
+    fn pow_p_plus_1_over_4(&self) -> Self {
+        fn sqr_n(x: &FieldElement, n: usize) -> FieldElement {
+            let mut r = *x;
+            for _ in 0..n {
+                r = r.mont_sqr();
+            }
+            r
+        }
+
+        // x_k = self ^ (2^k - 1)
+        let x1 = *self;
+        let x2 = sqr_n(&x1, 1).mont_mul(&x1);
+        let x3 = sqr_n(&x2, 1).mont_mul(&x1);
+        let x6 = sqr_n(&x3, 3).mont_mul(&x3);
+        let x12 = sqr_n(&x6, 6).mont_mul(&x6);
+        let x15 = sqr_n(&x12, 3).mont_mul(&x3);
+        let x30 = sqr_n(&x15, 15).mont_mul(&x15);
+        let x32 = sqr_n(&x30, 2).mont_mul(&x2);
+        let x60 = sqr_n(&x30, 30).mont_mul(&x30);
+        let x120 = sqr_n(&x60, 60).mont_mul(&x60);
+        let x240 = sqr_n(&x120, 120).mont_mul(&x120);
+        let x255 = sqr_n(&x240, 15).mont_mul(&x15);
+        let r = sqr_n(&x255, 33).mont_mul(&x32);
+        let r = sqr_n(&r, 64).mont_mul(&x1);
+        sqr_n(&r, 30)
+    }
 
     fn inv(&self) -> Self {
         let mut r = Self::default();
@@ -1292,6 +1349,70 @@ mod tests {
                     key.diffie_hellman_graviola(peer).unwrap().0
                 );
             }
+        }
+
+        /// `v ^ ((p - 1) / 2)` by square-and-multiply over the exponent's
+        /// bits, an oracle for `is_square` by Euler's criterion.
+        fn euler(v: &FieldElement) -> FieldElement {
+            const P_MINUS_1_OVER_2: [u64; 6] = [
+                0x0000_0000_7fff_ffff,
+                0x7fff_ffff_8000_0000,
+                0xffff_ffff_ffff_ffff,
+                0xffff_ffff_ffff_ffff,
+                0xffff_ffff_ffff_ffff,
+                0x7fff_ffff_ffff_ffff,
+            ];
+            let mut r = CURVE_ONE_MONT;
+            for bit in (0..384).rev() {
+                r = r.mont_sqr();
+                if (P_MINUS_1_OVER_2[bit / 64] >> (bit % 64)) & 1 == 1 {
+                    r = r.mont_mul(v);
+                }
+            }
+            r
+        }
+
+        fn is_square_by_euler(v: &FieldElement) -> bool {
+            let e = euler(v);
+            e.public_eq(&CURVE_ONE_MONT) || e.public_eq(&FieldElement::default())
+        }
+
+        #[test]
+        fn square_roots() {
+            let minus_one = CURVE_ONE_MONT.negate_mod_p();
+            assert!(!minus_one.is_square());
+            let two = CURVE_ONE_MONT.add(&CURVE_ONE_MONT);
+            let four = two.mont_sqr();
+            assert!(four.is_square());
+            let root = four.pow_p_plus_1_over_4();
+            assert!(root.public_eq(&two) || root.public_eq(&two.negate_mod_p()));
+            assert!(FieldElement::default().is_square());
+
+            let mut v = CURVE_ONE_MONT;
+            for _ in 0..64 {
+                assert_eq!(v.is_square(), is_square_by_euler(&v), "{v:x?}");
+                v = v.add(&two).mont_mul(&v);
+            }
+        }
+
+        #[test]
+        fn x_coordinate_check() {
+            let mut rejected = 0;
+            for key in keys().take(32) {
+                let point = key.public_key_bytes_vg();
+                let x: [u8; 48] = point[1..49].try_into().unwrap();
+                assert!(is_x_coordinate(&x));
+                for delta in 1..4u8 {
+                    let mut faulted = x;
+                    faulted[47] ^= delta;
+                    let fe = FieldElement(util::big_endian_slice_to_u64x6(&faulted).unwrap());
+                    let expected = is_square_by_euler(&fe.as_mont().curve_rhs());
+                    assert_eq!(is_x_coordinate(&faulted), expected);
+                    rejected += usize::from(!expected);
+                }
+            }
+            assert!(rejected > 0);
+            assert!(!is_x_coordinate(&[0xff; 48]));
         }
 
         fn agree(public: &PublicKey, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
