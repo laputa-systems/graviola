@@ -29,13 +29,13 @@ sha3 = "0.12.0"
 shake = "0.1.0"
 x25519-dalek = { version = "3", features = ["getrandom"] }
 
-[target.'cfg(target_family = "unix")'.dev-dependencies]
-foreign-types = "0.3"
-openssl = "0.10"
-openssl-sys = "0.9"
+[target.'cfg(target_family = "unix")'.dependencies]
+foreign-types = { version = "0.3", optional = true }
+openssl = { version = "0.10", optional = true }
+openssl-sys = { version = "0.9", optional = true }
 
 [features]
-__bench_openssl = []
+__bench_openssl = ["dep:foreign-types", "dep:openssl", "dep:openssl-sys"]
 __bench_codspeed = ["dep:codspeed-criterion-compat"]
 
 [[bench]]
