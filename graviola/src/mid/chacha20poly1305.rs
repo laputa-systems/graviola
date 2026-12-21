@@ -35,6 +35,11 @@ impl ChaCha20Poly1305 {
         tag_out: &mut [u8; 16],
     ) {
         let _entry = Entry::new_secret();
+        #[cfg(feature = "verified-garbage")]
+        {
+            *tag_out = crate::mid::vg::chacha20poly1305_seal(&self.key, nonce, aad, cipher_inout);
+        }
+        #[cfg(not(feature = "verified-garbage"))]
         self.cipher(nonce, aad, cipher_inout, tag_out, true);
     }
 
@@ -58,6 +63,41 @@ impl ChaCha20Poly1305 {
         tag: &[u8],
     ) -> Result<(), Error> {
         let _entry = Entry::new_secret();
+        #[cfg(feature = "verified-garbage")]
+        return self.decrypt_vg(nonce, aad, cipher_inout, tag);
+        #[cfg(not(feature = "verified-garbage"))]
+        self.decrypt_graviola(nonce, aad, cipher_inout, tag)
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    fn decrypt_vg(
+        &self,
+        nonce: &[u8; 12],
+        aad: &[u8],
+        cipher_inout: &mut [u8],
+        tag: &[u8],
+    ) -> Result<(), Error> {
+        let opened = match <&[u8; 16]>::try_from(tag) {
+            Ok(tag) => crate::mid::vg::chacha20poly1305_open(&self.key, nonce, aad, cipher_inout, tag),
+            Err(_) => {
+                cipher_inout.fill(0x00);
+                false
+            }
+        };
+        match opened {
+            true => Ok(()),
+            false => Err(Error::DecryptFailed),
+        }
+    }
+
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    fn decrypt_graviola(
+        &self,
+        nonce: &[u8; 12],
+        aad: &[u8],
+        cipher_inout: &mut [u8],
+        tag: &[u8],
+    ) -> Result<(), Error> {
         let mut actual_tag = [0u8; 16];
         self.cipher(nonce, aad, cipher_inout, &mut actual_tag, false);
 
@@ -70,6 +110,7 @@ impl ChaCha20Poly1305 {
         }
     }
 
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn cipher(
         &self,
         nonce: &[u8; 12],
@@ -170,5 +211,60 @@ mod tests {
                 0x06, 0x91
             ]
         );
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    #[test]
+    fn verified_garbage_matches_graviola() {
+        use crate::mid::rng::{RandomSource, SystemRandom};
+
+        let lens = [
+            0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 191, 255, 256, 257, 383, 511,
+            512, 513, 1023, 1024, 1025, 4095, 4096, 4097, 16383, 16384, 65537,
+        ];
+        for (i, len) in lens.into_iter().enumerate() {
+            for aad_len in [0, 1, 13, 16, 17, 64, 300] {
+                let mut key = [0u8; 32];
+                let mut nonce = [0u8; 12];
+                let mut aad = vec![0u8; aad_len];
+                let mut plain = vec![0u8; len];
+                SystemRandom.fill(&mut key).unwrap();
+                SystemRandom.fill(&mut nonce).unwrap();
+                SystemRandom.fill(&mut aad).unwrap();
+                SystemRandom.fill(&mut plain).unwrap();
+                let k = ChaCha20Poly1305::new(key);
+
+                let mut graviola = plain.clone();
+                let mut graviola_tag = [0u8; 16];
+                k.cipher(&nonce, &aad, &mut graviola, &mut graviola_tag, true);
+                let mut vg = plain.clone();
+                let vg_tag = crate::mid::vg::chacha20poly1305_seal(&k.key, &nonce, &aad, &mut vg);
+                assert_eq!(graviola, vg);
+                assert_eq!(graviola_tag, vg_tag);
+
+                let mut opened = vg.clone();
+                k.decrypt_graviola(&nonce, &aad, &mut opened, &vg_tag).unwrap();
+                assert_eq!(opened, plain);
+                let mut opened = vg.clone();
+                k.decrypt_vg(&nonce, &aad, &mut opened, &vg_tag).unwrap();
+                assert_eq!(opened, plain);
+
+                let mut bad_tag = vg_tag;
+                bad_tag[i % 16] ^= 1 << (aad_len % 8);
+                for tag in [&bad_tag[..], &vg_tag[..15], &[]] {
+                    let mut g = vg.clone();
+                    let mut v = vg.clone();
+                    assert_eq!(
+                        k.decrypt_graviola(&nonce, &aad, &mut g, tag),
+                        Err(Error::DecryptFailed)
+                    );
+                    assert_eq!(
+                        k.decrypt_vg(&nonce, &aad, &mut v, tag),
+                        Err(Error::DecryptFailed)
+                    );
+                    assert!(g.iter().chain(v.iter()).all(|b| *b == 0));
+                }
+            }
+        }
     }
 }

@@ -15,6 +15,7 @@ mod precomp;
 #[derive(Clone, Debug)]
 pub struct PublicKey {
     point: AffineMontPoint,
+    #[cfg(not(feature = "verified-garbage"))]
     precomp_w5: JacobianMontPointTableW5,
 }
 
@@ -40,12 +41,44 @@ impl PublicKey {
 
     fn from_affine(point: AffineMontPoint) -> Self {
         Self {
+            #[cfg(not(feature = "verified-garbage"))]
             precomp_w5: point.public_precomp_w5(),
             point,
         }
     }
 
+    /// Runs `f` with the w5 table of this point. With verified-garbage active
+    /// the table is not kept, and only the Graviola paths kept for
+    /// differential testing build it.
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    fn with_precomp_w5<R>(&self, f: impl FnOnce(&JacobianMontPointTableW5) -> R) -> R {
+        #[cfg(not(feature = "verified-garbage"))]
+        return f(&self.precomp_w5);
+        #[cfg(feature = "verified-garbage")]
+        f(&self.point.public_precomp_w5())
+    }
+
     pub(crate) fn raw_ecdsa_verify(&self, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
+        #[cfg(feature = "verified-garbage")]
+        return self.raw_ecdsa_verify_vg(r, s, e);
+        #[cfg(not(feature = "verified-garbage"))]
+        self.raw_ecdsa_verify_graviola(r, s, e)
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    fn raw_ecdsa_verify_vg(&self, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
+        let mut signature = [0u8; Scalar::BYTES * 2];
+        signature[..Scalar::BYTES].copy_from_slice(&r.as_bytes());
+        signature[Scalar::BYTES..].copy_from_slice(&s.as_bytes());
+        match super::vg::p384_ecdsa_verify(&self.as_bytes_uncompressed(), &e.as_bytes(), &signature)
+        {
+            true => Ok(()),
+            false => Err(Error::BadSignature),
+        }
+    }
+
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    fn raw_ecdsa_verify_graviola(&self, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
         // 4. Compute: u1 = e s^-1 mod n and u2 = r s^−1 mod n
         let s_inv = s.inv().as_mont();
         let u1 = s_inv.mont_mul(&e.as_mont()).demont();
@@ -54,7 +87,7 @@ impl PublicKey {
         // 5. Compute: R = (xR, yR) = u1 G + u2 QU
         //  If R = O, output "invalid" and stop.
         let lhs = JacobianMontPoint::public_base_multiply(&u1);
-        let rhs = JacobianMontPoint::public_multiply_w5(&u2, &self.precomp_w5);
+        let rhs = self.with_precomp_w5(|precomp| JacobianMontPoint::public_multiply_w5(&u2, precomp));
 
         // nb. if lhs == rhs, then we need a doubling rather than addition
         // (because `p384_montjadd` doesn't handle P + P.)
@@ -99,7 +132,7 @@ impl PrivateKey {
     /// X9.62 uncompressed encoding.
     pub fn public_key_uncompressed(&self) -> [u8; PublicKey::BYTES] {
         let _entry = low::Entry::new_secret();
-        self.public_point().as_bytes_uncompressed()
+        self.public_key_bytes()
     }
 
     /// Do the Diffie-Hellman operation.
@@ -110,7 +143,25 @@ impl PrivateKey {
     /// Returns a [`SharedSecret`].  May return an error in fault conditions.
     pub fn diffie_hellman(self, peer: &PublicKey) -> Result<SharedSecret, Error> {
         let _entry = low::Entry::new_secret();
-        let result = JacobianMontPoint::multiply_w5(&self.scalar, &peer.precomp_w5).as_affine();
+        #[cfg(feature = "verified-garbage")]
+        return self.diffie_hellman_vg(peer);
+        #[cfg(not(feature = "verified-garbage"))]
+        self.diffie_hellman_graviola(peer)
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    fn diffie_hellman_vg(&self, peer: &PublicKey) -> Result<SharedSecret, Error> {
+        let mut d = self.scalar.as_bytes();
+        let result = super::vg::p384_diffie_hellman(&d, &peer.as_bytes_uncompressed());
+        low::zeroise(&mut d);
+        result.map(SharedSecret).ok_or(Error::NotOnCurve)
+    }
+
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    fn diffie_hellman_graviola(&self, peer: &PublicKey) -> Result<SharedSecret, Error> {
+        let result = peer
+            .with_precomp_w5(|precomp| JacobianMontPoint::multiply_w5(&self.scalar, precomp))
+            .as_affine();
         match result.on_curve() {
             true => Ok(SharedSecret(util::u64x6_to_big_endian(
                 &result.x().demont().0,
@@ -119,6 +170,26 @@ impl PrivateKey {
         }
     }
 
+    /// `dG`, X9.62 uncompressed.
+    fn public_key_bytes(&self) -> [u8; PublicKey::BYTES] {
+        #[cfg(feature = "verified-garbage")]
+        return self.public_key_bytes_vg();
+        #[cfg(not(feature = "verified-garbage"))]
+        self.public_point().as_bytes_uncompressed()
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    fn public_key_bytes_vg(&self) -> [u8; PublicKey::BYTES] {
+        let mut d = self.scalar.as_bytes();
+        let point = super::vg::p384_public_key(&d);
+        low::zeroise(&mut d);
+        match point {
+            Some(point) => low::ct::into_public(point),
+            None => panic!("internal fault"),
+        }
+    }
+
+    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn public_point(&self) -> AffineMontPoint {
         let point = JacobianMontPoint::base_multiply(&self.scalar).as_affine();
         let point = low::ct::into_public(point);
@@ -189,7 +260,7 @@ impl StaticPrivateKey {
     /// X9.62 uncompressed encoding.
     pub fn public_key_uncompressed(&self) -> [u8; PublicKey::BYTES] {
         let _entry = low::Entry::new_secret();
-        self.0.public_point().as_bytes_uncompressed()
+        self.0.public_key_bytes()
     }
 
     /// Do the Diffie-Hellman operation.
@@ -208,7 +279,8 @@ impl StaticPrivateKey {
 
     pub(crate) fn public_key_x_scalar(&self) -> Scalar {
         let _entry = low::Entry::new_secret();
-        self.0.public_point().x_scalar()
+        let point = self.0.public_key_bytes();
+        Scalar::from_bytes_reduced(&point[1..1 + FieldElement::BYTES]).unwrap()
     }
 
     pub(crate) fn generate(rng: &mut dyn RandomSource) -> Result<Self, Error> {
@@ -278,11 +350,6 @@ impl AffineMontPoint {
         }
 
         Ok(point)
-    }
-
-    fn x_scalar(&self) -> Scalar {
-        let bytes = self.as_bytes_uncompressed();
-        Scalar::from_bytes_reduced(&bytes[1..1 + FieldElement::BYTES]).unwrap()
     }
 
     fn from_xy(x: FieldElement, y: FieldElement) -> Self {
@@ -1177,5 +1244,89 @@ mod tests {
 
         println!();
         println!("table size is {} bytes", size_of_val(&precomp));
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    mod differential {
+        use super::*;
+        use crate::mid::rng::{RandomSource, SystemRandom};
+
+        const ORDER_MINUS_1: [u8; 48] = *b"\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xc7\x63\x4d\x81\xf4\x37\x2d\xdf\x58\x1a\x0d\xb2\x48\xb0\xa7\x7a\xec\xec\x19\x6a\xcc\xc5\x29\x72";
+
+        fn small(v: u8) -> [u8; 48] {
+            let mut r = [0u8; 48];
+            r[47] = v;
+            r
+        }
+
+        fn keys() -> impl Iterator<Item = PrivateKey> {
+            let edges = [small(1), small(2), small(3), ORDER_MINUS_1];
+            edges
+                .into_iter()
+                .map(|d| PrivateKey::from_bytes(&d).unwrap())
+                .chain((0..256).map(|_| PrivateKey::generate(&mut SystemRandom).unwrap()))
+        }
+
+        fn copy(s: &Scalar) -> Scalar {
+            Scalar::from_bytes_checked(&s.as_bytes()).unwrap()
+        }
+
+        #[test]
+        fn public_key() {
+            for key in keys() {
+                assert_eq!(
+                    key.public_key_bytes_vg(),
+                    key.public_point().as_bytes_uncompressed()
+                );
+            }
+        }
+
+        #[test]
+        fn diffie_hellman() {
+            let peers: Vec<PublicKey> = keys()
+                .map(|k| PublicKey::from_x962_uncompressed(&k.public_key_bytes_vg()).unwrap())
+                .collect();
+            for (key, peer) in keys().zip(peers.iter().rev()) {
+                assert_eq!(
+                    key.diffie_hellman_vg(peer).unwrap().0,
+                    key.diffie_hellman_graviola(peer).unwrap().0
+                );
+            }
+        }
+
+        fn agree(public: &PublicKey, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
+            let vg = public.raw_ecdsa_verify_vg(r, s, e);
+            assert_eq!(vg, public.raw_ecdsa_verify_graviola(r, s, e));
+            vg
+        }
+
+        #[test]
+        fn ecdsa_verify() {
+            for (i, key) in keys().enumerate() {
+                let key = StaticPrivateKey(key);
+                let public =
+                    PublicKey::from_x962_uncompressed(&key.public_key_uncompressed()).unwrap();
+                let mut e_bytes = [0u8; 48];
+                SystemRandom.fill(&mut e_bytes).unwrap();
+                let e = Scalar::from_bytes_reduced(&e_bytes).unwrap();
+                let k = StaticPrivateKey::generate(&mut SystemRandom).unwrap();
+                let r = k.public_key_x_scalar();
+                let s = key.raw_ecdsa_sign(&k, &e, &r);
+
+                agree(&public, &r, &s, &e).unwrap();
+
+                let mut tampered = e.as_bytes();
+                tampered[i % 48] ^= 1 << (i % 8);
+                let tampered = Scalar::from_bytes_reduced(&tampered).unwrap();
+                agree(&public, &r, &s, &tampered).unwrap_err();
+                agree(&public, &s, &r, &e).unwrap_err();
+
+                let one = Scalar::from_bytes_checked(&small(1)).unwrap();
+                let top = Scalar::from_bytes_checked(&ORDER_MINUS_1).unwrap();
+                agree(&public, &one, &copy(&s), &e).unwrap_err();
+                agree(&public, &copy(&r), &top, &e).unwrap_err();
+                agree(&public, &top, &one, &Scalar::default()).unwrap_err();
+            }
+        }
     }
 }

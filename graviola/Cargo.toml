@@ -12,11 +12,16 @@ rust-version = "1.89"
 [features]
 default = []
 __ctgrind = ["dep:crabgrind"]
+# Experimental: run P-384 (key generation, ECDSA signing's k*G, ECDSA
+# verification, ECDH) and ChaCha20-Poly1305 on the formally verified assembly
+# of verified-garbage, behind the existing public API.
+verified-garbage = ["dep:verified-garbage"]
 
 [dependencies]
 cfg-if = "1"
 getrandom = "0.4"
 crabgrind = { version = "0.4", optional = true }
+verified-garbage = { version = "=0.1.1", default-features = false, optional = true }
 
 [dev-dependencies]
 hex = { version = "0.4", features = ["serde"] }
