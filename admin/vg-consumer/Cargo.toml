@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["app", "testkit"]
+
+[profile.release]
+opt-level = 3
+panic = "abort"
