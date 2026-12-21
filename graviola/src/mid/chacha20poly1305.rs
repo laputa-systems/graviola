@@ -42,12 +42,19 @@ impl ChaCha20Poly1305 {
     ) {
         assert_message_len(cipher_inout.len());
         let _entry = Entry::new_secret();
+        self.mark_key_secret();
+        crate::low::ct::secret_slice(cipher_inout);
         #[cfg(feature = "verified-garbage")]
-        {
+        if crate::mid::vg::enabled() {
             *tag_out = crate::mid::vg::chacha20poly1305_seal(&self.key, nonce, aad, cipher_inout);
+        } else {
+            self.cipher(nonce, aad, cipher_inout, tag_out, true);
         }
         #[cfg(not(feature = "verified-garbage"))]
         self.cipher(nonce, aad, cipher_inout, tag_out, true);
+        // The ciphertext and the tag are the output of encryption: public.
+        crate::low::ct::public_slice(cipher_inout);
+        crate::low::ct::public_slice(tag_out);
     }
 
     /// Decrypts and verifies the given message.
@@ -71,13 +78,15 @@ impl ChaCha20Poly1305 {
         tag: &[u8],
     ) -> Result<(), Error> {
         let _entry = Entry::new_secret();
+        self.mark_key_secret();
         if !message_len_allowed(cipher_inout.len()) {
             cipher_inout.fill(0x00);
             return Err(Error::DecryptFailed);
         }
         #[cfg(feature = "verified-garbage")]
-        return self.decrypt_vg(nonce, aad, cipher_inout, tag);
-        #[cfg(not(feature = "verified-garbage"))]
+        if crate::mid::vg::enabled() {
+            return self.decrypt_vg(nonce, aad, cipher_inout, tag);
+        }
         self.decrypt_graviola(nonce, aad, cipher_inout, tag)
     }
 
@@ -102,7 +111,11 @@ impl ChaCha20Poly1305 {
         }
     }
 
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    /// Tells ctgrind that the key is secret, wherever this value has moved to.
+    fn mark_key_secret(&self) {
+        crate::low::ct::secret_slice(&self.key);
+    }
+
     fn decrypt_graviola(
         &self,
         nonce: &[u8; 12],
@@ -122,7 +135,6 @@ impl ChaCha20Poly1305 {
         }
     }
 
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn cipher(
         &self,
         nonce: &[u8; 12],
@@ -239,6 +251,23 @@ mod tests {
             }
             let wrapped = (0u32.wrapping_sub(first) as usize) * 64;
             assert_eq!(stream[wrapped..wrapped + 64], keystream_block(&key, 0, &nonce));
+        }
+    }
+
+    /// With `admin/vg/ctgrind.sh`: valgrind must report this branch on the
+    /// key, which `encrypt` marked secret. Ignored, as it fails by design.
+    #[cfg(feature = "__ctgrind")]
+    #[test]
+    #[ignore = "ctgrind negative control: fails under valgrind by design"]
+    fn ctgrind_negative_control_key_dependent_branch() {
+        let cipher = ChaCha20Poly1305::new([0x5a; 32]);
+        let mut data = [0u8; 32];
+        let mut tag = [0u8; 16];
+        cipher.encrypt(&[0u8; 12], &[], &mut data, &mut tag);
+        if std::hint::black_box(cipher.key[3]) & 1 == 1 {
+            std::hint::black_box(1u8);
+        } else {
+            std::hint::black_box(2u8);
         }
     }
 

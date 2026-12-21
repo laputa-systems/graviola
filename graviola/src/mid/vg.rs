@@ -10,6 +10,28 @@ use verified_garbage::aead::chacha20poly1305::ChaCha20Poly1305;
 use verified_garbage::ec::{P384, PrivateKey, PublicKey};
 use verified_garbage::hashes::sha384::Sha384;
 
+/// Whether Graviola runs verified-garbage for the primitives that move to it,
+/// and not its own code.
+///
+/// `VG_CPU_FEATURES` makes verified-garbage drop CPU features from its
+/// dispatch so that tests run each implementation on one machine. It does
+/// that only where `cpu-features-env` is enabled, and that is a test control:
+/// Cargo unifies features across a workspace, so a sibling crate or a
+/// resolver 1 build can turn it on in a production binary, and Graviola
+/// cannot see it from here. A process that sets the variable therefore runs
+/// Graviola's own code, which no environment variable steers in a release
+/// build (`GRAVIOLA_CPU_DISABLE_*` is a debug-assertions control). Unit tests
+/// run verified-garbage regardless, to test its forced dispatch.
+pub(crate) fn enabled() -> bool {
+    #[cfg(test)]
+    return true;
+    #[cfg(not(test))]
+    {
+        static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ENABLED.get_or_init(|| std::env::var_os("VG_CPU_FEATURES").is_none())
+    }
+}
+
 /// Runs `f`, a call of verified-garbage, in the CPU state its dispatchers
 /// require, leaving the caller's state as it was: on x86-64, MXCSR's control
 /// bits at their default and its status flags untouched (see

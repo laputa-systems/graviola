@@ -47,10 +47,10 @@ impl PublicKey {
         }
     }
 
-    /// Runs `f` with the w5 table of this point. With verified-garbage active
-    /// the table is not kept, and only the Graviola paths kept for
-    /// differential testing build it.
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
+    /// Runs `f` with the w5 table of this point. With the verified-garbage
+    /// feature the table is not kept, and the Graviola paths, which differential
+    /// tests run and which stand in when verified-garbage is declined (see
+    /// [`super::vg::enabled`]), build it for each use.
     fn with_precomp_w5<R>(&self, f: impl FnOnce(&JacobianMontPointTableW5) -> R) -> R {
         #[cfg(not(feature = "verified-garbage"))]
         return f(&self.precomp_w5);
@@ -60,8 +60,9 @@ impl PublicKey {
 
     pub(crate) fn raw_ecdsa_verify(&self, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
         #[cfg(feature = "verified-garbage")]
-        return self.raw_ecdsa_verify_vg(r, s, e);
-        #[cfg(not(feature = "verified-garbage"))]
+        if super::vg::enabled() {
+            return self.raw_ecdsa_verify_vg(r, s, e);
+        }
         self.raw_ecdsa_verify_graviola(r, s, e)
     }
 
@@ -77,7 +78,6 @@ impl PublicKey {
         }
     }
 
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn raw_ecdsa_verify_graviola(&self, r: &Scalar, s: &Scalar, e: &Scalar) -> Result<(), Error> {
         // 4. Compute: u1 = e s^-1 mod n and u2 = r s^−1 mod n
         let s_inv = s.inv().as_mont();
@@ -144,8 +144,9 @@ impl PrivateKey {
     pub fn diffie_hellman(self, peer: &PublicKey) -> Result<SharedSecret, Error> {
         let _entry = low::Entry::new_secret();
         #[cfg(feature = "verified-garbage")]
-        return self.diffie_hellman_vg(peer);
-        #[cfg(not(feature = "verified-garbage"))]
+        if super::vg::enabled() {
+            return self.diffie_hellman_vg(peer);
+        }
         self.diffie_hellman_graviola(peer)
     }
 
@@ -160,7 +161,6 @@ impl PrivateKey {
         }
     }
 
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn diffie_hellman_graviola(&self, peer: &PublicKey) -> Result<SharedSecret, Error> {
         let result = peer
             .with_precomp_w5(|precomp| JacobianMontPoint::multiply_w5(&self.scalar, precomp))
@@ -176,8 +176,9 @@ impl PrivateKey {
     /// `dG`, X9.62 uncompressed.
     fn public_key_bytes(&self) -> [u8; PublicKey::BYTES] {
         #[cfg(feature = "verified-garbage")]
-        return self.public_key_bytes_vg();
-        #[cfg(not(feature = "verified-garbage"))]
+        if super::vg::enabled() {
+            return self.public_key_bytes_vg();
+        }
         self.public_point().as_bytes_uncompressed()
     }
 
@@ -196,7 +197,6 @@ impl PrivateKey {
         }
     }
 
-    #[cfg_attr(all(feature = "verified-garbage", not(test)), allow(dead_code))]
     fn public_point(&self) -> AffineMontPoint {
         let point = JacobianMontPoint::base_multiply(&self.scalar).as_affine();
         let point = low::ct::into_public(point);
