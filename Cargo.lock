@@ -1074,6 +1074,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "verified-garbage",
+ "verified-garbage-cpu",
 ]
 
 [[package]]

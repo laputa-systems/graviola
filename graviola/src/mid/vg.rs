@@ -13,8 +13,10 @@ use verified_garbage::hashes::sha384::Sha384;
 /// Runs `f`, a call of verified-garbage, in the CPU state its dispatchers
 /// require, leaving the caller's state as it was: on x86-64, MXCSR's control
 /// bits at their default and its status flags untouched (see
-/// [`crate::low::with_default_mxcsr`]). verified-garbage requires no such
-/// state on AArch64, and turns PSTATE.DIT on and back itself.
+/// [`crate::low::with_default_mxcsr`]). On AArch64 verified-garbage requires
+/// no such state: it turns PSTATE.DIT on for secret work and back off itself,
+/// where it detects FEAT_DIT, which it asks the operating system only with
+/// its `std` feature.
 fn call<R>(f: impl FnOnce() -> R) -> R {
     #[cfg(target_arch = "x86_64")]
     return crate::low::with_default_mxcsr(f);
@@ -68,5 +70,17 @@ pub(crate) fn chacha20poly1305_open(
             data.fill(0x00);
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn detects_dit_at_run_time() {
+        assert_eq!(
+            verified_garbage_cpu::detect::dit().is_some(),
+            std::arch::is_aarch64_feature_detected!("dit")
+        );
     }
 }

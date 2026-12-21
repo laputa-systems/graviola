@@ -21,7 +21,7 @@ verified-garbage = ["dep:verified-garbage"]
 cfg-if = "1"
 getrandom = "0.4"
 crabgrind = { version = "0.4", optional = true }
-verified-garbage = { version = "=0.1.1", default-features = false, optional = true }
+verified-garbage = { version = "=0.1.1", default-features = false, features = ["std"], optional = true }
 
 [dev-dependencies]
 hex = { version = "0.4", features = ["serde"] }
@@ -29,6 +29,9 @@ proptest = "1.5.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3.24.0"
+
+[target.'cfg(target_arch = "aarch64")'.dev-dependencies]
+verified-garbage-cpu = "=0.1.1"
 
 [target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))'.dev-dependencies]
 aws-lc-rs = { version = "1.16", default-features = false, features = ["alloc", "prebuilt-nasm", "non-fips"] }
