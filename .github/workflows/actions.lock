@@ -9,6 +9,8 @@ workflows:
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'laputa-systems/buildlib@v0.15.0'
+    '.github/workflows/vg-qualify.yml':
+        - 'actions/checkout@v7.0.1'
 dependencies:
     'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
         ref: 'v6.1.0'

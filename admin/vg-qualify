@@ -1,0 +1,117 @@
+#!/bin/sh
+# The one entry point of the verified-garbage qualification gates.
+#
+# It runs the harnesses that decide whether the verified-garbage feature may
+# be considered for a default backend, on this host's architecture, and prints
+# one line per gate. It runs nothing that is not already a script or a cargo
+# test in this repository; the gates themselves are described in
+# docs/vg-hardening.md.
+#
+# usage: admin/vg-qualify [--list] [GATE...]
+#
+# With no GATE it runs every gate that can run here. A gate that cannot (no
+# container runtime for ctgrind, no Lean toolchain for provenance) is reported
+# SKIP, and the exit status is non-zero unless it is named in
+# VG_QUALIFY_ALLOW_SKIP. Environment:
+#   VG_QUAL_WORK         scratch directory (default .work/tmp/vg-hardening)
+#   VG_QUALIFY_ALLOW_SKIP  space-separated gates whose SKIP is acceptable
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+cd "$root"
+VG_QUAL_WORK=${VG_QUAL_WORK:-"$root/.work/tmp/vg-hardening"}
+export VG_QUAL_WORK
+mkdir -p "$VG_QUAL_WORK"
+
+gates="wycheproof differential zeroization cpu-state dispatch-controls hardening features dispatch-audit ctgrind boundary provenance"
+
+if [ "${1:-}" = --list ]; then
+    for g in $gates; do echo "$g"; done
+    exit 0
+fi
+if [ $# -eq 0 ]; then
+    for g in $gates; do set -- "$@" "$g"; done
+fi
+for g in "$@"; do
+    case " $gates " in *" $g "*) ;; *) echo "unknown gate: $g (see --list)" >&2; exit 2 ;; esac
+done
+
+gate_wycheproof() {
+    cargo test -p graviola --features verified-garbage --test wycheproof
+}
+gate_differential() {
+    cargo test -p graviola --features verified-garbage --lib -- differential matches_verified_garbage matches_graviola
+}
+gate_zeroization() {
+    cargo test -p graviola --features verified-garbage --test zeroing
+}
+gate_cpu_state() {
+    cargo test -p graviola --features verified-garbage --test cpu_state
+}
+gate_dispatch_controls() {
+    cargo test -p graviola --features verified-garbage --test dispatch_controls &&
+        cargo test -p graviola --release --features verified-garbage --test dispatch_controls &&
+        cargo test -p graviola --test dispatch_controls
+}
+gate_hardening() {
+    sh "$here/vg/hardening.sh" --vg padded || return 1
+    sh "$here/vg/hardening.sh" --vg padded --negative || return 1
+    if sh "$here/vg/hardening.sh" --vg stock >"$VG_QUAL_WORK/hardening-stock.out" 2>&1; then
+        echo "stock verified-garbage now passes the landing pad audit: drop vg/landing-pads.sh" >&2
+        return 1
+    fi
+    awk '/landing pad audit: FAIL/ { found = 1 } END { exit !found }' "$VG_QUAL_WORK/hardening-stock.out" || {
+        echo "stock verified-garbage failed for a reason other than the landing pad audit" >&2
+        return 1
+    }
+    echo "stock verified-garbage fails the landing pad audit, as recorded"
+}
+gate_features() {
+    sh "$here/vg/features.sh"
+}
+gate_dispatch_audit() {
+    sh "$here/vg/dispatch-audit.sh"
+}
+gate_ctgrind() {
+    sh "$here/vg/ctgrind.sh"
+}
+gate_boundary() {
+    sh "$here/vg/boundary.sh"
+}
+gate_provenance() {
+    [ -x "${VG_PROVENANCE_DIR:-$root/.work/tmp/vg-provenance}/lean/bin/lake" ] || command -v zstd >/dev/null 2>&1 || return 77
+    sh "$here/vg/provenance.sh"
+}
+
+allowed_skip() {
+    case " ${VG_QUALIFY_ALLOW_SKIP:-} " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
+failed=0
+summary=
+for g in "$@"; do
+    fn=gate_$(echo "$g" | tr - _)
+    log=$VG_QUAL_WORK/gate-$g.log
+    printf '== %s\n' "$g"
+    set +e
+    "$fn" >"$log" 2>&1
+    rc=$?
+    set -e
+    if [ $rc = 0 ]; then
+        status=ok
+    elif [ $rc = 77 ]; then
+        status=SKIP
+        allowed_skip "$g" || failed=1
+    else
+        status=FAIL
+        failed=1
+        tail -n 25 "$log" >&2
+    fi
+    summary="$summary$(printf '%-18s %s  (log: %s)' "$g" "$status" "$log")
+"
+done
+printf '\n%s' "$summary"
+[ $failed = 0 ] || { echo "vg-qualify: FAIL" >&2; exit 1; }
+echo "vg-qualify: ok"
