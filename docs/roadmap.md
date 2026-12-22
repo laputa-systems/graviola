@@ -14,6 +14,7 @@ This is the single plan for this repository: all current and future work, and th
     - `fix/apk-streaming-digests` → `fix/p521-package-signatures` (`6fe15f8c`, head `a4791b91` after merging `main`): apk-tools `stuf148/graviola`, which the Stuff musl image builds.
     - `fix/apk-streaming-digests` → `feat/sha2-truncated` → `feat/sha3-hmac` → `feat/shake-incremental`, all contained in `fix/rsa-service-compat` (`af681b3c`, head `ff4a4bb9` after merging `main`): python-build.
     - `feat/openssh-aes256-ctr` (`822589dc`, head `2c22cbad` after merging `main`; `56f9baa6` before): libssh2 `feat/graviola-ed25519-files` at `891fed4`, which the Stuff musl image builds.
+  - `feat/vg-hardening` (merged into `main` as #31): the P0 gates for the selective verified-garbage backend (P-384 and ChaCha20-Poly1305 behind Graviola's APIs, from `research/vg-selective-adoption` plus `research/vg-boundary`): landing pads, CPU controls, feature unification, assembly provenance, ChaCha20-Poly1305 ctgrind, the aarch64 boundary run, and `admin/vg-qualify`. Results, limits and the owner decisions are in [vg-hardening.md](vg-hardening.md). No default-backend change is proposed until stock verified-garbage emits landing pads or a consumer-side patch is accepted.
   - Parked, consumer paused:
     - `feat/openssh-gcm-ffi` → `feat/openssh-x25519-ffi` → `feat/openssh-ed25519-ffi` → `feat/openssh-chachapoly-ffi` → `feat/openssh-strict-chacha`: C facade for a Graviola-backed OpenSSH interop peer (ssh-build SSHB-8). Draft PRs #16, #17 and #18 stay open until that peer resumes.
     - `feat/rsa-wide-private`, `feat/rsa-wide-private-v2` and `park/node-prime`: wide-RSA private-key and primality work for node-build's paused OpenSSL-free campaign. Each RSA branch ends with an untested `wip(rsa)` commit holding the uncommitted work found on 2026-12-12.
@@ -68,6 +69,8 @@ Before #30, ChaCha20-Poly1305 and XChaCha20-Poly1305 wrapped the 32-bit block co
 | Stuff (`mymirror`, `h12tiny` client) | registry `graviola` 0.4.4 | yes | none: registry |
 | rustls `rustls-bench` | registry `graviola` 0.4.5 | yes | none: registry |
 | oxish | sibling checkout at `../graviola` | follows the checkout | none |
+
+Every consumer PR in the table had merged by 2026-12-22.
 
 The Stuff musl image keeps `apk-tools` `7b0d38a4` and libssh2 `891fed4` (commit and checksum pins in `docker/musl/Dockerfile`); bumping them is a follow-up after apk-tools #3 and libssh2 #3 merge. The vendored `fleet/dependencies` inventory in Stuff was not regenerated.
 

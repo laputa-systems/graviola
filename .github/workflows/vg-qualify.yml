@@ -1,0 +1,111 @@
+name: vg-qualify
+
+on:
+  pull_request:
+    paths:
+      - graviola/**
+      - admin/**
+      - vg-boundary/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/vg-qualify.yml
+  push:
+    branches: [main]
+    paths:
+      - graviola/**
+      - admin/**
+      - vg-boundary/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/vg-qualify.yml
+  workflow_dispatch:
+    inputs:
+      provenance:
+        description: Regenerate the verified-garbage assembly from the pinned Lean emission and compare it (about an hour)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  qualify:
+    name: qualify (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04-arm
+            musl: aarch64-unknown-linux-musl
+          - runner: ubuntu-26.04
+            musl: x86_64-unknown-linux-musl
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: package index
+        run: sudo apt-get update -qq
+      - name: system packages
+        run: sudo apt-get install -y -qq --no-install-recommends lld valgrind clang libclang-dev binutils
+      - name: toolchain
+        run: rustup toolchain install
+      - name: musl target
+        env:
+          MUSL_TARGET: ${{ matrix.musl }}
+        run: rustup target add "$MUSL_TARGET"
+      - name: qualify
+        env:
+          VG_QUALIFY_ALLOW_SKIP: provenance
+        run: admin/vg-qualify
+      - name: logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: vg-qualify-${{ matrix.runner }}
+          path: .work/tmp/vg-hardening
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+  provenance:
+    name: provenance
+    if: github.event_name == 'workflow_dispatch' && inputs.provenance
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: package index
+        run: sudo apt-get update -qq
+      - name: system packages
+        run: sudo apt-get install -y -qq --no-install-recommends zstd
+      - name: provenance
+        env:
+          VG_PROVENANCE_FETCH: "1"
+        run: admin/vg-qualify provenance
+      - name: logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: vg-provenance
+          path: .work/tmp/vg-hardening
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14

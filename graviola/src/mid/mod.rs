@@ -17,6 +17,8 @@ full_platform! {
     pub(super) mod rsa_pub;
     pub mod sha3;
     pub(super) mod util;
+    #[cfg(feature = "verified-garbage")]
+    pub(super) mod vg;
     pub(super) mod x25519;
     pub(super) mod xchacha20poly1305;
 }

@@ -42,7 +42,19 @@ impl ChaCha20Poly1305 {
     ) {
         assert_message_len(cipher_inout.len());
         let _entry = Entry::new_secret();
+        self.mark_key_secret();
+        crate::low::ct::secret_slice(cipher_inout);
+        #[cfg(feature = "verified-garbage")]
+        if crate::mid::vg::enabled() {
+            *tag_out = crate::mid::vg::chacha20poly1305_seal(&self.key, nonce, aad, cipher_inout);
+        } else {
+            self.cipher(nonce, aad, cipher_inout, tag_out, true);
+        }
+        #[cfg(not(feature = "verified-garbage"))]
         self.cipher(nonce, aad, cipher_inout, tag_out, true);
+        // The ciphertext and the tag are the output of encryption: public.
+        crate::low::ct::public_slice(cipher_inout);
+        crate::low::ct::public_slice(tag_out);
     }
 
     /// Decrypts and verifies the given message.
@@ -66,14 +78,56 @@ impl ChaCha20Poly1305 {
         tag: &[u8],
     ) -> Result<(), Error> {
         let _entry = Entry::new_secret();
+        self.mark_key_secret();
         if !message_len_allowed(cipher_inout.len()) {
             cipher_inout.fill(0x00);
             return Err(Error::DecryptFailed);
         }
+        #[cfg(feature = "verified-garbage")]
+        if crate::mid::vg::enabled() {
+            return self.decrypt_vg(nonce, aad, cipher_inout, tag);
+        }
+        self.decrypt_graviola(nonce, aad, cipher_inout, tag)
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    fn decrypt_vg(
+        &self,
+        nonce: &[u8; 12],
+        aad: &[u8],
+        cipher_inout: &mut [u8],
+        tag: &[u8],
+    ) -> Result<(), Error> {
+        let opened = match <&[u8; 16]>::try_from(tag) {
+            Ok(tag) => crate::mid::vg::chacha20poly1305_open(&self.key, nonce, aad, cipher_inout, tag),
+            Err(_) => {
+                cipher_inout.fill(0x00);
+                false
+            }
+        };
+        match opened {
+            true => Ok(()),
+            false => Err(Error::DecryptFailed),
+        }
+    }
+
+    /// Tells ctgrind that the key is secret, wherever this value has moved to.
+    fn mark_key_secret(&self) {
+        crate::low::ct::secret_slice(&self.key);
+    }
+
+    fn decrypt_graviola(
+        &self,
+        nonce: &[u8; 12],
+        aad: &[u8],
+        cipher_inout: &mut [u8],
+        tag: &[u8],
+    ) -> Result<(), Error> {
         let mut actual_tag = [0u8; 16];
         self.cipher(nonce, aad, cipher_inout, &mut actual_tag, false);
 
-        if ct_equal(&actual_tag, tag) {
+        // Whether the tag verified is the output of decryption: public.
+        if crate::low::ct::into_public(ct_equal(&actual_tag, tag)) {
             Ok(())
         } else {
             // avoid unauthenticated plaintext leak
@@ -201,6 +255,58 @@ mod tests {
         }
     }
 
+    /// Under `admin/vg/ctgrind.sh`, where `decrypt` marks the key secret and
+    /// declassifies only whether the tag verified: it must run clean on a
+    /// valid tag and on a forged one, which exercise both outcomes.
+    #[test]
+    fn decrypt_runs_with_the_key_secret() {
+        let cipher = ChaCha20Poly1305::new([0x5a; 32]);
+        let nonce = [7u8; 12];
+        let aad = b"aad";
+        let plain = *b"attack at dawn!!";
+        let mut sealed = plain;
+        let mut tag = [0u8; 16];
+        cipher.encrypt(&nonce, aad, &mut sealed, &mut tag);
+
+        let mut opened = sealed;
+        cipher.decrypt(&nonce, aad, &mut opened, &tag).unwrap();
+        crate::low::ct::public_slice(&opened);
+        assert_eq!(opened, plain);
+
+        let mut forged = tag;
+        forged[3] ^= 0x40;
+        let mut rejected = sealed;
+        assert_eq!(
+            cipher.decrypt(&nonce, aad, &mut rejected, &forged),
+            Err(Error::DecryptFailed)
+        );
+        assert_eq!(rejected, [0u8; 16]);
+
+        let mut short = sealed;
+        assert_eq!(
+            cipher.decrypt(&nonce, aad, &mut short, &tag[..15]),
+            Err(Error::DecryptFailed)
+        );
+        assert_eq!(short, [0u8; 16]);
+    }
+
+    /// With `admin/vg/ctgrind.sh`: valgrind must report this branch on the
+    /// key, which `encrypt` marked secret. Ignored, as it fails by design.
+    #[cfg(feature = "__ctgrind")]
+    #[test]
+    #[ignore = "ctgrind negative control: fails under valgrind by design"]
+    fn ctgrind_negative_control_key_dependent_branch() {
+        let cipher = ChaCha20Poly1305::new([0x5a; 32]);
+        let mut data = [0u8; 32];
+        let mut tag = [0u8; 16];
+        cipher.encrypt(&[0u8; 12], &[], &mut data, &mut tag);
+        if std::hint::black_box(cipher.key[3]) & 1 == 1 {
+            std::hint::black_box(1u8);
+        } else {
+            std::hint::black_box(2u8);
+        }
+    }
+
     #[test]
     fn test_vector() {
         // from RFC7539
@@ -241,5 +347,60 @@ mod tests {
                 0x06, 0x91
             ]
         );
+    }
+
+    #[cfg(feature = "verified-garbage")]
+    #[test]
+    fn verified_garbage_matches_graviola() {
+        use crate::mid::rng::{RandomSource, SystemRandom};
+
+        let lens = [
+            0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 191, 255, 256, 257, 383, 511,
+            512, 513, 1023, 1024, 1025, 4095, 4096, 4097, 16383, 16384, 65537,
+        ];
+        for (i, len) in lens.into_iter().enumerate() {
+            for aad_len in [0, 1, 13, 16, 17, 64, 300] {
+                let mut key = [0u8; 32];
+                let mut nonce = [0u8; 12];
+                let mut aad = vec![0u8; aad_len];
+                let mut plain = vec![0u8; len];
+                SystemRandom.fill(&mut key).unwrap();
+                SystemRandom.fill(&mut nonce).unwrap();
+                SystemRandom.fill(&mut aad).unwrap();
+                SystemRandom.fill(&mut plain).unwrap();
+                let k = ChaCha20Poly1305::new(key);
+
+                let mut graviola = plain.clone();
+                let mut graviola_tag = [0u8; 16];
+                k.cipher(&nonce, &aad, &mut graviola, &mut graviola_tag, true);
+                let mut vg = plain.clone();
+                let vg_tag = crate::mid::vg::chacha20poly1305_seal(&k.key, &nonce, &aad, &mut vg);
+                assert_eq!(graviola, vg);
+                assert_eq!(graviola_tag, vg_tag);
+
+                let mut opened = vg.clone();
+                k.decrypt_graviola(&nonce, &aad, &mut opened, &vg_tag).unwrap();
+                assert_eq!(opened, plain);
+                let mut opened = vg.clone();
+                k.decrypt_vg(&nonce, &aad, &mut opened, &vg_tag).unwrap();
+                assert_eq!(opened, plain);
+
+                let mut bad_tag = vg_tag;
+                bad_tag[i % 16] ^= 1 << (aad_len % 8);
+                for tag in [&bad_tag[..], &vg_tag[..15], &[]] {
+                    let mut g = vg.clone();
+                    let mut v = vg.clone();
+                    assert_eq!(
+                        k.decrypt_graviola(&nonce, &aad, &mut g, tag),
+                        Err(Error::DecryptFailed)
+                    );
+                    assert_eq!(
+                        k.decrypt_vg(&nonce, &aad, &mut v, tag),
+                        Err(Error::DecryptFailed)
+                    );
+                    assert!(g.iter().chain(v.iter()).all(|b| *b == 0));
+                }
+            }
+        }
     }
 }

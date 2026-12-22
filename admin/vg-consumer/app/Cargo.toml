@@ -1,0 +1,19 @@
+[package]
+name = "vg-consumer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+verified-garbage = ["graviola/verified-garbage"]
+# A control for vg/dispatch-audit.sh: also hashes with verified-garbage's SHA-384,
+# which reaches the SHA-512 instructions whose timing is not signed off.
+sha384-control = ["verified-garbage", "dep:verified-garbage"]
+
+[dependencies]
+graviola = { path = "../../../graviola" }
+verified-garbage = { version = "=0.1.1", default-features = false, features = ["std"], optional = true }
+
+[dev-dependencies]
+vg-testkit = { path = "../testkit" }

@@ -1,0 +1,11 @@
+# Instructions whose data-independent timing has no vendor sign-off, one
+# mnemonic per line, per architecture. vg/dispatch-audit.sh fails if a linked
+# consumer binary that uses the verified-garbage primitives Graviola adopts
+# contains any of them, so the dispatchers of those primitives cannot select
+# them. A mnemonic leaves this list only with the owner's written sign-off.
+#
+# x86_64: Intel's DOIT list omits VSHA512RNDS2, VSHA512MSG1 and VSHA512MSG2,
+# which verified-garbage uses for SHA-384, SHA-512, HMAC-SHA-384 and Ed25519.
+x86_64 vsha512rnds2
+x86_64 vsha512msg1
+x86_64 vsha512msg2

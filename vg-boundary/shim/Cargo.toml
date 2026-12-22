@@ -1,0 +1,15 @@
+[package]
+name = "verified-garbage-asm-x86_64"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "Checks the safety contract of every verified-garbage dispatcher call, then forwards it to the real crate"
+license = "Apache-2.0"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+real = { package = "vg-asm-real", path = "../../.work/vg-boundary/vg-asm-real" }
+verified-garbage-cpu = "=0.1.1"
