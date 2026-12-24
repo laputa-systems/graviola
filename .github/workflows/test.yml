@@ -30,17 +30,17 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      - uses: laputa-systems/buildlib/setup@v0.15.0
+      - uses: laputa-systems/buildlib/setup@v0.17.0
         with:
           tools: kache
           lock: .github/tools.lock.json
       - id: repomod-kache
-        uses: laputa-systems/buildlib/kache-restore@release-54f678f42385ace2dc79a994dab1386e2d50bd2d
+        uses: laputa-systems/buildlib/kache-restore@v0.17.0
         with:
           target: native
       - name: test
         run: make test
-      - uses: laputa-systems/buildlib/kache-save@release-54f678f42385ace2dc79a994dab1386e2d50bd2d
+      - uses: laputa-systems/buildlib/kache-save@v0.17.0
         with:
           key: ${{ steps.repomod-kache.outputs.key }}
           cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}

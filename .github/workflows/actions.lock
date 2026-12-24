@@ -5,12 +5,10 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/buildlib@release-54f678f42385ace2dc79a994dab1386e2d50bd2d'
-        - 'laputa-systems/buildlib@v0.15.0'
+        - 'laputa-systems/buildlib@v0.17.0'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
-        - 'laputa-systems/buildlib@release-54f678f42385ace2dc79a994dab1386e2d50bd2d'
-        - 'laputa-systems/buildlib@v0.15.0'
+        - 'laputa-systems/buildlib@v0.17.0'
     '.github/workflows/vg-qualify.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -30,16 +28,9 @@ dependencies:
         commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
-    'laputa-systems/buildlib@release-54f678f42385ace2dc79a994dab1386e2d50bd2d':
-        ref: 'release-54f678f42385ace2dc79a994dab1386e2d50bd2d'
-        commit: 'sha1-54f678f42385ace2dc79a994dab1386e2d50bd2d'
-        owner_id: 283495689
-        repo_id: 1455604523
-        uses:
-            - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
-    'laputa-systems/buildlib@v0.15.0':
-        ref: 'v0.15.0'
-        commit: 'sha1-251b059ba139c87f4e0b7c41ada8b852d32357c4'
+    'laputa-systems/buildlib@v0.17.0':
+        ref: 'v0.17.0'
+        commit: 'sha1-e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660'
         owner_id: 283495689
         repo_id: 1455604523
         uses:
