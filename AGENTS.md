@@ -4,7 +4,7 @@ Fork of [ctz/graviola](https://github.com/ctz/graviola), a Rust cryptography lib
 
 - Hosted CI is off: GitHub has started no workflow here since 2026-12-22, although its settings report Actions as enabled, and the owner cannot get it restored. Do not wait for checks. Run `make lint` and `make test` on arm64 and on x86_64 Linux, record the commands and results in the pull request, and merge with a merge commit. The workflows stay in place for when runs start again.
 - Test: `make test` (`cargo test --workspace`).
-- Lint: `make lint` (clippy on all targets, warnings denied).
+- Lint: `make lint` (clippy on all targets, warnings denied). It compiles libFuzzer; on Threadripper set `CXX_x86_64_unknown_linux_musl=g++`, because the host's default `clang++` cannot find the C++ headers.
 - Toolchain: the nightly pinned in `rust-toolchain.toml`.
 - Keep `main` close to upstream: library changes go on a `fix/*` branch meant for upstream or a branch a Laputa consumer pins.
 
