@@ -203,6 +203,10 @@ macro_rules! have_cpu_feature {
 // A value of this type is proof that the CPU dynamic feature check has happened.
 cpu_feature_token!(HaveSha3, "sha3");
 
+pub(crate) fn verify_baseline_features() {
+    verify_cpu_features();
+}
+
 pub(crate) fn verify_cpu_features() {
     assert!(
         is_cpu_supported(),

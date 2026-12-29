@@ -1,7 +1,7 @@
 // Written for Graviola by Joe Birr-Pixton, 2024.
 // SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
 
-use super::{enter_cpu_state, leave_cpu_state, verify_cpu_features};
+use super::{enter_cpu_state, leave_cpu_state, verify_baseline_features, verify_cpu_features};
 
 /// One of these should be made at library entry points: every `pub` function.
 ///
@@ -33,6 +33,21 @@ impl Entry {
     #[must_use]
     pub(crate) fn new_secret() -> Self {
         verify_cpu_features();
+        let cpu_state = enter_cpu_state();
+
+        Self {
+            secret: true,
+            cpu_state,
+        }
+    }
+
+    /// Like [`Entry::new_secret`], for operations with a generic fallback
+    /// that runs on a baseline processor: only the baseline features are
+    /// verified, and the operation must dispatch to its fallback when the
+    /// accelerated path's features are absent.
+    #[must_use]
+    pub(crate) fn new_secret_baseline() -> Self {
+        verify_baseline_features();
         let cpu_state = enter_cpu_state();
 
         Self {

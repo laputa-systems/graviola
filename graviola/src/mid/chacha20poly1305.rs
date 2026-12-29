@@ -41,7 +41,7 @@ impl ChaCha20Poly1305 {
         tag_out: &mut [u8; 16],
     ) {
         assert_message_len(cipher_inout.len());
-        let _entry = Entry::new_secret();
+        let _entry = Entry::new_secret_baseline();
         self.mark_key_secret();
         crate::low::ct::secret_slice(cipher_inout);
         #[cfg(feature = "verified-garbage")]
@@ -77,7 +77,7 @@ impl ChaCha20Poly1305 {
         cipher_inout: &mut [u8],
         tag: &[u8],
     ) -> Result<(), Error> {
-        let _entry = Entry::new_secret();
+        let _entry = Entry::new_secret_baseline();
         self.mark_key_secret();
         if !message_len_allowed(cipher_inout.len()) {
             cipher_inout.fill(0x00);
