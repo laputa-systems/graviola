@@ -4,18 +4,20 @@
 
 use core::arch::x86_64::*;
 
-pub(crate) struct ChaCha20 {
+use crate::low::generic;
+
+struct ChaCha20Avx2 {
     z07: __m256i,
     z8f: __m256i,
 }
 
-impl ChaCha20 {
-    pub(crate) fn new(key: &[u8; 32], nonce: &[u8; 16]) -> Self {
+impl ChaCha20Avx2 {
+    fn new(key: &[u8; 32], nonce: &[u8; 16]) -> Self {
         // SAFETY: this crate requires the `avx2` and `ssse3` cpu features
         unsafe { format_key(key, nonce) }
     }
 
-    pub(crate) fn cipher(&mut self, buffer: &mut [u8]) {
+    fn cipher(&mut self, buffer: &mut [u8]) {
         let (by8, remainder) = buffer.as_chunks_mut::<512>();
 
         for block in by8 {
@@ -34,16 +36,68 @@ impl ChaCha20 {
     }
 }
 
-pub(crate) struct XChaCha20(ChaCha20);
+struct XChaCha20Avx2(ChaCha20Avx2);
 
-impl XChaCha20 {
-    pub(crate) fn new(key: &[u8; 32], nonce: &[u8; 24]) -> Self {
+impl XChaCha20Avx2 {
+    fn new(key: &[u8; 32], nonce: &[u8; 24]) -> Self {
         // SAFETY: this crate requires the `avx2` and `ssse3` cpu features
         unsafe { Self(hchacha(key, nonce)) }
     }
 
-    pub(crate) fn cipher(&mut self, buffer: &mut [u8]) {
+    fn cipher(&mut self, buffer: &mut [u8]) {
         self.0.cipher(buffer);
+    }
+}
+
+pub(crate) struct ChaCha20 {
+    inner: ChaCha20Inner,
+}
+
+enum ChaCha20Inner {
+    Avx2(ChaCha20Avx2),
+    Generic(generic::chacha20::ChaCha20),
+}
+
+impl ChaCha20 {
+    pub(crate) fn new(key: &[u8; 32], nonce: &[u8; 16]) -> Self {
+        let inner = match super::cpu::HaveAvx2::check() {
+            Some(_) => ChaCha20Inner::Avx2(ChaCha20Avx2::new(key, nonce)),
+            None => ChaCha20Inner::Generic(generic::chacha20::ChaCha20::new(key, nonce)),
+        };
+        Self { inner }
+    }
+
+    pub(crate) fn cipher(&mut self, buffer: &mut [u8]) {
+        match &mut self.inner {
+            ChaCha20Inner::Avx2(chacha) => chacha.cipher(buffer),
+            ChaCha20Inner::Generic(chacha) => chacha.cipher(buffer),
+        }
+    }
+}
+
+pub(crate) struct XChaCha20 {
+    inner: XChaCha20Inner,
+}
+
+enum XChaCha20Inner {
+    Avx2(XChaCha20Avx2),
+    Generic(generic::chacha20::XChaCha20),
+}
+
+impl XChaCha20 {
+    pub(crate) fn new(key: &[u8; 32], nonce: &[u8; 24]) -> Self {
+        let inner = match super::cpu::HaveAvx2::check() {
+            Some(_) => XChaCha20Inner::Avx2(XChaCha20Avx2::new(key, nonce)),
+            None => XChaCha20Inner::Generic(generic::chacha20::XChaCha20::new(key, nonce)),
+        };
+        Self { inner }
+    }
+
+    pub(crate) fn cipher(&mut self, buffer: &mut [u8]) {
+        match &mut self.inner {
+            XChaCha20Inner::Avx2(chacha) => chacha.cipher(buffer),
+            XChaCha20Inner::Generic(chacha) => chacha.cipher(buffer),
+        }
     }
 }
 
@@ -97,7 +151,7 @@ macro_rules! rotate_left_128 {
 }
 
 #[target_feature(enable = "ssse3,avx2")]
-fn format_key(key: &[u8; 32], nonce: &[u8; 16]) -> ChaCha20 {
+fn format_key(key: &[u8; 32], nonce: &[u8; 16]) -> ChaCha20Avx2 {
     // SAFETY: `SIGMA` `key`, and `nonce` are all readable
     unsafe {
         let z07 = _mm256_set_m128i(
@@ -109,7 +163,7 @@ fn format_key(key: &[u8; 32], nonce: &[u8; 16]) -> ChaCha20 {
             _mm_lddqu_si128(nonce.as_ptr().cast()),
         );
 
-        ChaCha20 { z07, z8f }
+        ChaCha20Avx2 { z07, z8f }
     }
 }
 
@@ -467,7 +521,7 @@ fn core_2x(t07: __m256i, z8f: &mut __m256i, xor_out: &mut [u8]) {
 }
 
 #[target_feature(enable = "ssse3,avx2")]
-fn hchacha(key: &[u8; 32], nonce: &[u8; 24]) -> ChaCha20 {
+fn hchacha(key: &[u8; 32], nonce: &[u8; 24]) -> ChaCha20Avx2 {
     // SAFETY: `SIGMA`, `key` and `nonce` are all readable
     let (mut z03, mut z47, mut z8b, mut zcf) = unsafe {
         (
@@ -530,7 +584,7 @@ fn hchacha(key: &[u8; 32], nonce: &[u8; 24]) -> ChaCha20 {
         _mm_lddqu_si128(chacha_nonce.as_ptr().cast())
     });
 
-    ChaCha20 { z07, z8f }
+    ChaCha20Avx2 { z07, z8f }
 }
 
 const SIGMA: [u8; 16] = *b"expand 32-byte k";

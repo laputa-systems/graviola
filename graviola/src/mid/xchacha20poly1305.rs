@@ -42,7 +42,7 @@ impl XChaCha20Poly1305 {
         tag_out: &mut [u8; 16],
     ) {
         assert_message_len(cipher_inout.len());
-        let _entry = Entry::new_secret();
+        let _entry = Entry::new_secret_baseline();
         self.cipher(nonce, aad, cipher_inout, tag_out, true);
     }
 
@@ -66,7 +66,7 @@ impl XChaCha20Poly1305 {
         cipher_inout: &mut [u8],
         tag: &[u8],
     ) -> Result<(), Error> {
-        let _entry = Entry::new_secret();
+        let _entry = Entry::new_secret_baseline();
         if !message_len_allowed(cipher_inout.len()) {
             cipher_inout.fill(0x00);
             return Err(Error::DecryptFailed);

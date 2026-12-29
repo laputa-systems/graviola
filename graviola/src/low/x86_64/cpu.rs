@@ -13,7 +13,11 @@ pub(crate) fn enter_cpu_state() -> u32 {
 pub(crate) fn leave_cpu_state(_old: u32) {
     // zeroise simd registers
 
-    // SAFETY: this crate requires the `avx` cpu feature.
+    if !is_x86_feature_detected!("avx") {
+        return;
+    }
+
+    // SAFETY: the feature check proves the `avx` cpu feature.
     // SAFETY: all registers written by `vzeroall` are listed as clobbers.
     unsafe {
         core::arch::asm!(
@@ -97,8 +101,20 @@ fn set_mxcsr(value: u32) {
 /// and that the pointed-to object has a safe all-zeroes representation.
 /// (see `low::generic::zeroise` which expresses this within the type system).
 pub(in crate::low) fn zero_bytes(ptr: *mut u8, len: usize) {
-    // SAFETY: this crate requires the `avx` cpu feature
-    unsafe { _zero_bytes(ptr, len) }
+    if is_x86_feature_detected!("avx") && is_x86_feature_detected!("avx2") {
+        // SAFETY: the feature checks prove the `avx` and `avx2` cpu features
+        unsafe { _zero_bytes(ptr, len) }
+    } else {
+        let mut remaining = len;
+        let mut p = ptr;
+        while remaining > 0 {
+            // SAFETY: `p` stays within the `len` bytes starting at `ptr`
+            unsafe { core::ptr::write_volatile(p, 0) };
+            // SAFETY: `remaining` counts the bytes not yet written, starting at `len`
+            p = unsafe { p.add(1) };
+            remaining -= 1;
+        }
+    }
 }
 
 #[target_feature(enable = "avx,avx2")]
@@ -225,6 +241,12 @@ macro_rules! have_cpu_feature {
     ("sha") => {
         crate::low::x86_64::cpu::test_toggle("sha", is_x86_feature_detected!("sha"))
     };
+    ("ssse3") => {
+        crate::low::x86_64::cpu::test_toggle("ssse3", is_x86_feature_detected!("ssse3"))
+    };
+    ("sse4.1") => {
+        crate::low::x86_64::cpu::test_toggle("sse4.1", is_x86_feature_detected!("sse4.1"))
+    };
 }
 
 // Token types reflecting the checks for CPU features needed for various functions
@@ -259,6 +281,9 @@ cpu_feature_token!(HaveSha256, "sha");
 // BMI2, useful for accelerating SHA-512
 cpu_feature_token!(HaveBmi2, "bmi2");
 
+// AVX2, required by the SIMD ChaCha20
+cpu_feature_token!(HaveAvx2, "avx2");
+
 #[cfg(not(debug_assertions))]
 pub(crate) fn test_toggle(_id: &str, detected: bool) -> bool {
     detected
@@ -272,6 +297,13 @@ pub(crate) fn test_toggle(id: &str, detected: bool) -> bool {
     } else {
         detected
     }
+}
+
+pub(crate) fn verify_baseline_features() {
+    assert!(
+        have_cpu_feature!("ssse3") && have_cpu_feature!("sse4.1"),
+        "graviola baseline fallback requires ssse3 and sse4.1 CPU support"
+    );
 }
 
 pub(crate) fn verify_cpu_features() {
