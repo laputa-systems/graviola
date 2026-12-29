@@ -87,12 +87,15 @@ impl ChaCha20 {
     }
 
     pub(crate) fn cipher(&mut self, buffer: &mut [u8]) {
-        for byte in buffer.iter_mut() {
-            if self.used == 64 {
-                self.next_block();
+        if self.used != 64 {
+            self.used = 64;
+        }
+        for chunk in buffer.chunks_mut(64) {
+            self.next_block();
+            for (byte, keystream) in chunk.iter_mut().zip(self.block.iter()) {
+                *byte ^= *keystream;
             }
-            *byte ^= self.block[self.used];
-            self.used += 1;
+            self.used = chunk.len();
         }
     }
 }
@@ -149,10 +152,19 @@ mod tests {
         );
         let mut split = plaintext.to_vec();
         let mut chacha = ChaCha20::new(&key, &full_nonce);
-        chacha.cipher(&mut split[..7]);
-        chacha.cipher(&mut split[7..70]);
-        chacha.cipher(&mut split[70..]);
+        chacha.cipher(&mut split[..64]);
+        chacha.cipher(&mut split[64..]);
         assert_eq!(split, whole);
+        let mut polykey_then_payload = plaintext.to_vec();
+        let mut chacha = ChaCha20::new(&key, &full_nonce);
+        let mut polykey = [0u8; 32];
+        chacha.cipher(&mut polykey);
+        chacha.cipher(&mut polykey_then_payload);
+        let mut counter_next = full_nonce;
+        counter_next[0..4].copy_from_slice(&2u32.to_le_bytes());
+        let mut fresh = plaintext.to_vec();
+        ChaCha20::new(&key, &counter_next).cipher(&mut fresh);
+        assert_eq!(polykey_then_payload, fresh);
     }
 
     #[test]
